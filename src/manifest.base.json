@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "default_locale": "en",
+  "name": "__MSG_extensionName__",
+  "short_name": "__MSG_extensionShortName__",
+  "description": "__MSG_extensionDescription__",
+  "homepage_url": "https://github.com/WooHooDai/linkding-cn-extension",
+  "minimum_chrome_version": "102",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "linkding-cn@woohoodai.com",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "action": {
+    "default_popup": "popup/index.html",
+    "default_title": "__MSG_actionTitle__",
+    "default_icon": {
+      "16": "icons/button-16.png",
+      "19": "icons/button-19.png",
+      "32": "icons/button-32.png",
+      "38": "icons/button-38.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/index.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+L",
+        "mac": "Alt+Shift+L"
+      },
+      "description": "__MSG_commandAdd__"
+    },
+    "search-bookmarks": {
+      "suggested_key": {
+        "default": "Alt+Shift+F",
+        "mac": "Alt+Shift+F"
+      },
+      "description": "__MSG_commandSearch__"
+    },
+    "silent-bookmark": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "__MSG_commandSilent__"
+    }
+  },
+  "omnibox": {
+    "keyword": "ld"
+  },
+  "permissions": ["storage", "activeTab", "scripting", "contextMenus", "tabs", "webRequest"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "icons": {
+    "16": "icons/logo-16.png",
+    "48": "icons/logo-48.png",
+    "96": "icons/logo-96.png",
+    "128": "icons/logo-128.png"
+  }
+}

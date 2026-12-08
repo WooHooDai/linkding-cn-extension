@@ -1,0 +1,50 @@
+html {
+  /* 弹窗与设置页都不该出现滚动条占位导致的抖动 */
+  scrollbar-gutter: initial;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background: var(--body-color);
+  color: var(--text-color);
+  font-family: var(--body-font-family);
+  font-size: var(--font-size);
+}
+
+.form-input {
+  /* 覆盖响应式样式对输入框字号的改动，插件里始终按主题基准字号走 */
+  font-size: var(--font-size) !important;
+}
+
+/*
+ * linkding 的定制滚动条（对应主项目 bookmarks/styles/layout.css 里的 .scrollbar）：
+ * 平时完全隐藏，鼠标悬停时才显示 8px 宽的半透明滑块，避免小面板里常驻一条灰边。
+ */
+.scrollbar {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-color: transparent transparent; /* Chrome / Edge / Firefox */
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 4px;
+  }
+
+  &:hover {
+    scrollbar-color: var(--secondary-border-color) transparent;
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--secondary-border-color);
+      border-radius: 4px;
+    }
+  }
+}

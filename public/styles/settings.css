@@ -1,0 +1,628 @@
+/*
+ * 设置页 —— 与 linkding-cn 的「设置」保持同一套骨架：
+ * 右侧固定目录、左侧卡片分区、每行「说明在左、控件在右」、多选项用分段控件。
+ * 变量名沿用 bookmarks/styles/settings.css，改主题时两边一起变。
+ */
+
+body.options-page {
+  padding: var(--unit-6) var(--unit-6) var(--unit-10);
+  background: var(--body-color);
+}
+
+.settings-page {
+  --settings-surface-bg: var(--body-color);
+  --settings-surface-border: var(--secondary-border-color);
+  --settings-directory-active-bg: var(--primary-color);
+  --settings-directory-active-color: var(--btn-primary-text-color);
+  --settings-segment-track-bg: var(--body-color-contrast);
+  --settings-segment-track-border: color-mix(
+    in srgb,
+    var(--secondary-border-color) 72%,
+    var(--body-color)
+  );
+  --settings-segment-bg: transparent;
+  --settings-segment-hover-bg: color-mix(
+    in srgb,
+    var(--body-color) 82%,
+    var(--body-color-contrast)
+  );
+  --settings-segment-active-bg: var(--body-color);
+  --settings-segment-active-color: var(--text-color);
+  --settings-segment-height: var(--control-size-sm);
+  --settings-segment-radius: 3px;
+  --settings-segment-track-radius: 4px;
+  --settings-control-column-width: clamp(220px, 30vw, 320px);
+
+  display: block;
+  max-width: 1040px;
+  margin: 0 auto;
+
+  h1 {
+    margin-bottom: var(--unit-2);
+    font-size: var(--font-size-xl);
+  }
+}
+
+.settings-page-header {
+  /* 主题给 header 加了 margin-bottom: var(--unit-9)，这里按设置页节奏收紧 */
+  margin: 0 0 var(--unit-6);
+}
+
+.settings-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--unit-3);
+}
+
+.settings-saved {
+  padding: 0 var(--unit-2);
+  border-radius: 999px;
+  background: var(--success-color-shade);
+  color: var(--success-color);
+  font-size: var(--font-size-sm);
+  line-height: 1.8;
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: var(--unit-8);
+  align-items: start;
+}
+
+.settings-content {
+  display: grid;
+  /* 与「区域标题 → 主体」的间距一致（h2 下边距 12 + section 间距 8 = 20） */
+  gap: var(--unit-5);
+  min-width: 0;
+}
+
+.settings-section {
+  display: grid;
+  gap: var(--unit-2);
+  min-width: 0;
+  scroll-margin-top: var(--unit-6);
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+  }
+}
+
+/* 主题的 .settings-page section 给了 40px 下边距，会把区域间距撑到 60px；
+   这里提一档优先级改成 0，区域间距交给 .settings-content 的 gap（与标题→主体一致） */
+.settings-page .settings-content > .settings-section {
+  margin-bottom: 0;
+}
+
+.settings-card {
+  display: grid;
+  gap: var(--unit-4);
+  padding: var(--unit-4) var(--unit-5);
+  border: var(--border-width) solid var(--settings-surface-border);
+  border-radius: calc(var(--border-radius) * 2);
+  background: var(--settings-surface-bg);
+}
+
+/* 说明在左、控件在右；窄屏自动叠成一行 */
+.settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--settings-control-column-width);
+  gap: var(--unit-4);
+  align-items: center;
+
+  &.is-disabled {
+    opacity: 0.6;
+  }
+}
+
+.settings-copy {
+  display: grid;
+  align-content: center;
+  gap: var(--unit-1);
+  min-width: 0;
+}
+
+.settings-label {
+  display: block;
+  margin-bottom: 0;
+  font-weight: 600;
+}
+
+/* label 与 info 图标同一行 */
+.settings-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit-2);
+  min-width: 0;
+}
+
+.settings-control {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--unit-2);
+  min-width: 0;
+  width: 100%;
+
+  .form-input {
+    width: 100%;
+  }
+}
+
+.settings-switch {
+  margin: 0 0 0 auto;
+}
+
+/* ---------- 分段控件 ---------- */
+.settings-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+  padding: 1px;
+  overflow-x: auto;
+  border: var(--border-width) solid var(--settings-segment-track-border);
+  border-radius: var(--settings-segment-track-radius);
+  background: var(--settings-segment-track-bg);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.settings-segmented-option {
+  position: relative;
+  display: flex;
+  margin: 0;
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+
+    &:focus-visible + span {
+      outline: var(--focus-outline);
+      outline-offset: var(--focus-outline-offset);
+    }
+
+    &:checked + span {
+      position: relative;
+      z-index: 1;
+      padding: 0 var(--unit-3);
+      border-color: var(--border-color);
+      border-radius: var(--settings-segment-radius);
+      background: var(--settings-segment-active-bg);
+      color: var(--settings-segment-active-color);
+      font-weight: 600;
+      box-shadow: var(--box-shadow-xs);
+    }
+
+    &:not(:checked):hover + span {
+      background: var(--settings-segment-hover-bg);
+      color: var(--text-color);
+    }
+  }
+
+  span {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(var(--settings-segment-height) - 2px);
+    padding: 0 var(--unit-3);
+    border: var(--border-width) solid transparent;
+    border-radius: var(--settings-segment-radius);
+    background: var(--settings-segment-bg);
+    color: var(--secondary-text-color);
+    font-weight: 400;
+    white-space: nowrap;
+    transition:
+      background 0.2s ease,
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+}
+
+/* ---------- 实例列表：表格式行，不再是卡片 ---------- */
+.instance-list {
+  display: grid;
+  border: var(--border-width) solid var(--settings-surface-border);
+  border-radius: calc(var(--border-radius) * 2);
+  background: var(--settings-surface-bg);
+  overflow: hidden;
+}
+
+.instance-row {
+  display: grid;
+  gap: var(--unit-2);
+  /* 与 .settings-card 的 20px 内边距对齐，右侧开关才和上面的控件在同一条线上 */
+  padding: var(--unit-3) var(--unit-5);
+  border-bottom: var(--border-width) solid var(--settings-surface-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.instance-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--unit-2);
+}
+
+/* 禁用态整行降透明度，但输入框仍可编辑 */
+.instance-row.is-disabled .instance-field,
+.instance-row.is-disabled .instance-name {
+  opacity: 0.55;
+}
+
+.instance-radio {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+
+  input {
+    margin: 0;
+  }
+}
+
+.instance-name.form-input {
+  width: 100%;
+  font-weight: 600;
+}
+
+.instance-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--unit-1);
+}
+
+/* 主题里的 .form-switch 用左内边距给标签留位，图标靠左；
+   设置页没有标签，改成图标贴右边缘，开关才和输入框、分段控件右对齐 */
+.settings-page .form-switch {
+  /* 图标是绝对定位的，盒子必须自己撑出宽度，否则会塌成 0 并压到「删除」上 */
+  flex: 0 0 auto;
+  width: var(--unit-8);
+  height: calc(var(--unit-4) + var(--border-width) * 2);
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.settings-page .form-switch .form-icon {
+  right: 0;
+  left: auto;
+  /* 主题按 control-size 算的 top 在这里会让轨道偏下，改成在盒子里居中 */
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* 启用开关：就是普通的 switch 胶囊，靠在我们自己的右边缘 */
+.instance-enabled {
+  margin: 0 0 0 var(--unit-2);
+}
+
+/* 秒数输入框：只占一小段，后面跟单位 */
+.settings-input-seconds {
+  width: 7rem;
+  max-width: 7rem;
+  margin-left: auto;
+}
+
+.settings-unit {
+  color: var(--secondary-text-color);
+  font-size: var(--font-size-sm);
+}
+
+/* 窄输入框（默认标签这种短内容） */
+.settings-input-narrow {
+  max-width: 220px;
+  margin-left: auto;
+
+  &::placeholder {
+    font-style: italic;
+  }
+}
+
+.instance-field {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--unit-2);
+  margin: 0;
+
+  > span {
+    color: var(--tertiary-text-color);
+    font-size: var(--font-size-sm);
+  }
+
+  .form-input {
+    margin-bottom: 0;
+  }
+}
+
+.instance-row-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--unit-2);
+}
+
+.instance-row-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--unit-2);
+  margin-left: auto;
+}
+
+.instance-status {
+  font-size: var(--font-size-sm);
+}
+
+.instance-empty {
+  display: grid;
+  gap: var(--unit-2);
+  justify-items: center;
+  text-align: center;
+  padding: var(--unit-5);
+  border: var(--border-width) dashed var(--settings-surface-border);
+  border-radius: calc(var(--border-radius) * 2);
+  background: var(--settings-surface-bg);
+}
+
+.instance-empty-title {
+  font-weight: 600;
+}
+
+/* 实例编辑 / 能力弹窗 */
+.settings-modal {
+  width: min(520px, calc(100vw - var(--unit-8)));
+}
+
+.instance-remove {
+  color: var(--error-color);
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--error-color);
+    text-decoration: underline;
+  }
+}
+
+.instance-name {
+  width: 100%;
+  font-weight: 600;
+}
+
+.settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--unit-3);
+}
+
+/* 快捷键：右侧只读按键盒子，宽度接近通用设置里的 select */
+.settings-shortcut-key {
+  min-width: 8rem;
+  padding: var(--unit-1) var(--unit-3);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--border-radius);
+  background: var(--body-color-contrast);
+  color: var(--text-color);
+  font-family: var(--mono-font-family);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* 能力表里的支持/不支持标记 */
+.capability-flag {
+  font-weight: 700;
+
+  &.is-yes {
+    color: var(--success-color);
+  }
+
+  &.is-no {
+    color: var(--error-color);
+  }
+}
+
+/* ---------- 说明气泡：悬停或点击展开 ---------- */
+.info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+
+  &.is-open .info-tip-body,
+  &:hover .info-tip-body {
+    display: block;
+  }
+
+  &.is-open .info-tip-btn,
+  &:hover .info-tip-btn {
+    color: var(--text-color);
+  }
+}
+
+.info-tip-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--tertiary-text-color);
+  cursor: pointer;
+
+  svg {
+    display: block;
+  }
+
+  &:hover {
+    color: var(--text-color);
+  }
+}
+
+.info-tip-body {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  /* 左对齐展开：图标基本都在行首，居中会顶到窗口外被裁掉 */
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(340px, 70vw);
+  padding: var(--unit-2) var(--unit-3);
+  border: var(--border-width) solid var(--secondary-border-color);
+  border-radius: var(--border-radius);
+  background: var(--body-color);
+  box-shadow: var(--box-shadow-lg);
+  color: var(--secondary-text-color);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+}
+
+/* ---------- 右侧目录 ---------- */
+.settings-directory {
+  position: sticky;
+  top: var(--unit-6);
+  display: grid;
+  gap: var(--unit-1);
+  align-content: start;
+  max-height: calc(100vh - var(--unit-6) * 2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--unit-2) 0;
+}
+
+.settings-directory-link {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-size);
+  padding: 0 var(--unit-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--border-radius);
+  background: transparent;
+  color: var(--secondary-text-color);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--body-color-contrast) 72%, transparent);
+    color: var(--text-color);
+  }
+
+  &.is-active {
+    border-color: var(--settings-directory-active-bg);
+    background: var(--settings-directory-active-bg);
+    color: var(--settings-directory-active-color);
+    font-weight: 600;
+  }
+}
+
+/* ---------- 能力表 ---------- */
+.capability-table {
+  width: 100%;
+  margin: 0;
+  font-size: var(--font-size-sm);
+
+  td {
+    padding: var(--unit-2) 0;
+    border-bottom: var(--border-width) solid var(--settings-surface-border);
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  td:first-child {
+    color: var(--secondary-text-color);
+  }
+
+  td:last-child {
+    text-align: right;
+  }
+}
+
+/* ---------- 窄屏：目录收到内容上方 ---------- */
+@media (max-width: 860px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-directory {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    max-height: none;
+    overflow: visible;
+    order: -1;
+  }
+
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--unit-2);
+  }
+
+  .settings-control {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- 关于 ---- */
+.about-card {
+  gap: 0;
+  padding-block: 0;
+}
+
+.about-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--unit-4);
+  align-items: start;
+  padding-block: var(--unit-4);
+}
+
+.about-row + .about-row {
+  border-top: var(--border-width) solid var(--secondary-border-color);
+}
+
+.about-label {
+  color: var(--secondary-text-color);
+}
+
+.about-links {
+  display: grid;
+  gap: var(--unit-3);
+  justify-items: start;
+}
+
+.about-value a {
+  color: var(--alternative-color);
+  text-decoration: none;
+}
+
+.about-value a:hover {
+  text-decoration: underline;
+}

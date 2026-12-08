@@ -1,0 +1,9 @@
+{
+  "kernelVersion": "1.0.0",
+  "source": "../linkding/bookmarks/frontend/utils",
+  "hashes": {
+    "tag-kernel.js": "e3033460f681746e22e45f7e6c584153411c1d9c6a630f049c691bc19552f3e8",
+    "tag-kernel.fixtures.json": "054d60078ddc3256bf70b02f6fd030827dcd8b1a024c08175ed08b30f03f555e",
+    "contract.mjs": "5e5889f8cc456cf14df44accb5202c9a2245d03c1f90be0fd1041b4d739ec7ff"
+  }
+}

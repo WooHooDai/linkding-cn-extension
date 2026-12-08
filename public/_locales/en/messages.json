@@ -1,0 +1,25 @@
+{
+  "extensionName": {
+    "message": "linkding-cn Bookmark Manager",
+    "description": "Extension name shown in the browser"
+  },
+  "extensionShortName": {
+    "message": "linkding-cn",
+    "description": "Short name, max 12 characters on Chrome"
+  },
+  "extensionDescription": {
+    "message": "Save bookmarks to linkding-cn (and upstream linkding): pinyin tag suggestions, auto tags, read-later, archive and trash."
+  },
+  "actionTitle": {
+    "message": "Add to linkding-cn"
+  },
+  "commandAdd": {
+    "message": "Activate extension (save this page)"
+  },
+  "commandSearch": {
+    "message": "Search linkding-cn bookmarks"
+  },
+  "commandSilent": {
+    "message": "Silently bookmark this page"
+  }
+}

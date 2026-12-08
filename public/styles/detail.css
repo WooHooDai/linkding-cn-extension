@@ -1,0 +1,800 @@
+/*
+ * 弹窗（popup）—— 结构对齐 linkding-cn 的书签详情弹窗：
+ * 标题即输入框、网址与作者成行、状态用 chip、字段用「标签 / 值」两列，
+ * 底部是图标操作栏 + 主按钮。样式取自 bookmarks/styles/bookmark-details.css
+ * 里真正被复用的那部分，变量仍走主题表，所以配色与实例完全一致。
+ */
+
+body.popup-page {
+  /* 弹窗里所有文字以这两档为基准：正文 15px、次要 14px（原来分别是 14 / 13） */
+  --popup-text: 0.75rem;
+  --popup-small: 0.7rem;
+  /* 主题表里没有 --tag-color（它来自实例的皮肤），这里给一套纸张皮肤的绿，
+     再用 <html data-theme-resolved> 选暗色值 */
+  --tag-color: #2f7a5c;
+  width: 440px;
+  min-width: 440px;
+  padding: 0;
+  font-size: var(--popup-text);
+}
+
+html[data-theme-resolved="dark"] body.popup-page {
+  --tag-color: #7fc49a;
+}
+
+.popup-shell {
+  display: flex;
+  flex-direction: column;
+  /* Chrome / Firefox 的 action popup 上限都是 800×600；按标题 4 行、
+     描述 8 行、备注 1 行的最坏新增场景，收紧下面的间距后刚好把备注留在首屏。 */
+  max-height: 600px;
+  min-height: 120px;
+}
+
+/* ---------- 头部：标题 + 右上角动作 ---------- */
+.popup-header {
+  display: block;
+  /* 主题里 header 自带 margin-bottom: var(--unit-9)，弹窗头部不需要 */
+  margin: 0;
+  padding: 0.6rem var(--unit-4) var(--unit-2);
+}
+
+/* 第一行：说明 + 右上角动作，两者垂直居中；标题单独占满整行 */
+.popup-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--unit-3);
+  min-height: 1.5rem;
+}
+
+/* 只有一个实例时不必做下拉框，直接显示名字 */
+.instance-static {
+  overflow: hidden;
+  color: var(--secondary-text-color);
+  font-size: var(--popup-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 实例切换：放在原来「添加/编辑书签」的位置 */
+.instance-select {
+  max-width: 216px;
+  /* 无边框：左侧要和下面的标题、网址对齐 */
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--secondary-text-color);
+  font-family: inherit;
+  font-size: var(--popup-small);
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:focus-visible {
+    color: var(--text-color);
+  }
+}
+
+.title-input {
+  display: block;
+  width: 100%;
+  margin-top: var(--unit-3);
+  max-height: calc(1.4em * 4);
+  padding: 0;
+  overflow-y: auto;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-color);
+  font-family: var(--base-font-family);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  resize: none;
+  word-break: break-word;
+  field-sizing: content;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &::placeholder {
+    color: var(--tertiary-text-color);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.popup-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  /* 左侧没有实例名时（未配置 / 无可用实例）也要靠右 */
+  margin-left: auto;
+}
+
+/* 详情弹窗同款图标按钮 */
+.detail-icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius);
+  background: transparent;
+  color: var(--icon-color);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+
+  &:hover {
+    background: var(--body-color-contrast);
+    color: var(--text-color);
+  }
+
+  &.danger:hover {
+    color: var(--error-color);
+  }
+}
+
+/* ---------- 主体滚动区 ---------- */
+.popup-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--unit-4) var(--unit-2);
+}
+
+/* ---------- 网址 / 作者 / 时间：三行同一套行高与节奏 ---------- */
+.detail-head {
+  display: grid;
+  gap: 6px;
+  padding: var(--unit-2) 0 var(--unit-1);
+}
+
+.detail-url-row,
+.detail-author-row {
+  display: flex;
+  align-items: center;
+  gap: var(--unit-2);
+  min-width: 0;
+  /* 三行同一个行高：favicon / 图标都比文字大，不统一就会显得疏密不一 */
+  height: 22px;
+  font-size: var(--popup-small);
+}
+
+/* 图标统一装进 18×18 的盒子里居中，favicon 与线性图标视觉大小才一致 */
+.detail-meta-icon {
+  display: inline-flex;
+  flex: 0 0 18px;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--secondary-text-color);
+}
+
+.detail-meta-icon svg {
+  display: block;
+}
+
+.detail-favicon {
+  flex: 0 0 18px;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+/* 网址常驻编辑态：和作者一样是「看起来像文字」的输入框，不加边框与描边 */
+.detail-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius);
+  outline: none;
+  background: transparent;
+  color: var(--secondary-text-color);
+  font-family: var(--base-font-family);
+  font-size: var(--popup-small);
+  line-height: 22px;
+
+  &::placeholder {
+    color: var(--tertiary-text-color);
+    font-style: italic;
+  }
+
+  &:focus {
+    color: var(--text-color);
+  }
+}
+
+/* ---------- 作者 / 日期行里的图标 + 文本 ---------- */
+.detail-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit-1) var(--unit-3);
+  min-width: 0;
+  min-height: 22px;
+  font-size: var(--popup-small);
+  color: var(--secondary-text-color);
+}
+
+.detail-meta-line .detail-author-row {
+  flex: 1 1 180px;
+  height: auto;
+}
+
+.detail-meta-line .detail-author-input {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.detail-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 22px;
+  color: var(--secondary-text-color);
+}
+
+.detail-meta-item svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.detail-author-row {
+  align-items: center;
+}
+
+.detail-author-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  align-self: center;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--secondary-text-color);
+  font-family: var(--base-font-family);
+  font-size: var(--popup-small);
+  line-height: 22px;
+  resize: none;
+  field-sizing: content;
+
+  &::placeholder {
+    color: var(--tertiary-text-color);
+    font-style: italic;
+  }
+}
+
+/* ---------- 字段表：标签 / 值两列，列宽取最宽的标签 ---------- */
+.detail-table {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--unit-4);
+  /* 2px 的收窄用于 600px 上限下的备注首屏，视觉节奏基本不变 */
+  row-gap: 0.5rem;
+  margin-top: var(--unit-2);
+  padding-top: var(--unit-3);
+  border-top: 1px solid var(--secondary-border-color);
+}
+
+.detail-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+.detail-label {
+  padding-right: var(--unit-1);
+  color: var(--tertiary-text-color);
+  font-size: var(--popup-small);
+  line-height: 1.5;
+}
+
+/* 标签行：整行都是进入编辑的点击区，光标提示比只给标签文字更明确 */
+.detail-row--tags {
+  cursor: pointer;
+}
+
+/* 状态行：label 跟 chip 行垂直居中，别贴着第一行顶着 */
+.detail-row--center {
+  align-items: center;
+}
+
+.detail-cell {
+  min-width: 0;
+  color: var(--secondary-text-color);
+  font-size: var(--popup-text);
+  line-height: 1.5;
+}
+
+/* 作者/日期下面的页面入口：快照与阅读页，沿用实例详情弹窗的 weblink 样式 */
+.detail-weblinks {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--unit-1) var(--unit-3);
+  min-width: 0;
+  font-size: var(--popup-small);
+}
+
+.weblink,
+.weblink-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit-2);
+  min-width: 0;
+  color: var(--secondary-text-color);
+  font: inherit;
+  line-height: 22px;
+}
+
+.weblink {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.weblink-group > svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+
+.weblink-phrase {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit-1);
+  min-width: 0;
+}
+
+.weblink-text {
+  min-width: 0;
+  color: var(--secondary-text-color);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.weblink-text:hover {
+  color: var(--primary-color);
+}
+
+.weblink-label {
+  color: var(--secondary-text-color);
+  white-space: nowrap;
+}
+
+.weblink-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--primary-color);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.weblink-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+.weblink-action:hover {
+  color: var(--primary-color-highlight);
+}
+
+.weblink-action:disabled {
+  background: transparent;
+  color: var(--tertiary-text-color);
+  cursor: default;
+}
+
+.weblink-action:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+}
+
+.weblink-spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: weblink-spin 0.7s linear infinite;
+}
+
+@keyframes weblink-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.weblink:hover {
+  color: var(--primary-color);
+  text-decoration: none;
+}
+
+.detail-textarea {
+  width: 100%;
+  max-height: calc(1.5em * 8);
+  padding: 0;
+  overflow-y: hidden;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-color);
+  font-family: var(--base-font-family);
+  font-size: var(--popup-text);
+  line-height: 1.5;
+  resize: none;
+  scrollbar-color: transparent transparent;
+
+  &::placeholder {
+    color: var(--tertiary-text-color);
+    font-style: italic;
+  }
+
+  &:hover,
+  &:focus {
+    scrollbar-color: var(--secondary-border-color) transparent;
+  }
+
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: transparent;
+  }
+
+  &:hover::-webkit-scrollbar-thumb,
+  &:focus::-webkit-scrollbar-thumb {
+    background: var(--secondary-border-color);
+  }
+}
+
+/* ---------- 状态 chip ---------- */
+.detail-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.detail-status-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--secondary-text-color);
+  font-family: inherit;
+  font-size: var(--popup-small);
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+
+  &:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+  }
+
+  &.active {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: #fff;
+
+    &:hover {
+      color: #fff;
+      opacity: 0.85;
+    }
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+/* ---------- 标签：显示态（#tag）↔ 编辑态（autocomplete 覆盖在上面） ---------- */
+.detail-tags-wrapper {
+  position: relative;
+  /* 与描述/笔记的一行输入等高 */
+  display: flex;
+  align-items: center;
+  min-height: 21px;
+}
+
+.detail-tags-view {
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.detail-tags-view:hover {
+  background: var(--body-color-contrast);
+}
+
+.detail-tags-wrapper.ld-editing .detail-tags-view {
+  visibility: hidden;
+}
+
+.detail-tags-wrapper .tag-editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--unit-1);
+}
+
+.info-tag {
+  color: var(--tag-color);
+  font-size: var(--popup-text);
+}
+
+.info-placeholder {
+  color: var(--tertiary-text-color);
+  font-size: var(--popup-text);
+  font-style: italic;
+}
+
+/* ---------- 标签输入：与详情弹窗一样无边框，聚焦才描边 ---------- */
+.tag-cell {
+  ldcn-tag-input {
+    display: block;
+  }
+
+  ldcn-tag-input .form-autocomplete-input,
+  ldcn-tag-input .form-autocomplete-input.form-input {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    align-content: center;
+  }
+
+  ldcn-tag-input .form-autocomplete-input input,
+  ldcn-tag-input .form-autocomplete-input input.form-input {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    /* index.css 给 .form-input 加了 font-size: var(--font-size) !important，
+       这里要抬到弹窗正文的字号，得同样用 !important 才盖得住 */
+    font-size: var(--popup-text) !important;
+    line-height: 1.5;
+    color: var(--text-color);
+  }
+
+  /* 详情弹窗进编辑态时也没有聚焦描边：光标就是编辑提示，别再加一圈蓝框 */
+  ldcn-tag-input .form-autocomplete-input,
+  ldcn-tag-input .form-autocomplete-input input,
+  ldcn-tag-input .form-autocomplete-input.is-focused {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  ldcn-tag-input .form-autocomplete-input input::placeholder {
+    color: var(--tertiary-text-color);
+    font-style: italic;
+  }
+
+  ldcn-tag-input .form-autocomplete .menu {
+    max-height: min(220px, 45vh);
+    /* 候选多了要能在面板里滚，不要把滚动传给弹窗主体（那样会被当成页面滚动而收起） */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ---------- 规则自动标签：与网页「添加书签」页同一套（虚线=未带上，实线浅底=已带上） ---------- */
+.auto-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit-2);
+  margin-top: var(--unit-2);
+  font-size: var(--popup-small);
+}
+
+.auto-tag {
+  padding: 0 var(--unit-3);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--border-radius);
+  background: none;
+  color: var(--secondary-text-color);
+  font: inherit;
+  line-height: 1.8;
+  cursor: pointer;
+}
+
+.auto-tag[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--primary-color);
+  background: var(--primary-color-shade);
+  color: var(--primary-text-color);
+}
+
+.auto-tag:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-text-color);
+}
+
+.auto-tag:disabled {
+  cursor: default;
+}
+
+.auto-tags-hint {
+  flex-basis: 100%;
+  color: var(--tertiary-text-color);
+  font-size: var(--popup-small);
+}
+
+
+/* ---------- URL 加载指示 ---------- */
+.url-spinner {
+  flex: 0 0 auto;
+  width: var(--unit-4);
+  height: var(--unit-4);
+  border: var(--border-width-lg) solid var(--primary-color);
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-radius: 50%;
+  background: transparent;
+  animation: ldcn-spin 0.8s linear infinite;
+}
+
+@keyframes ldcn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 预览图：只展示图片，不提供链接，也不允许编辑 ---------- */
+.detail-preview-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 200px;
+  margin-top: var(--unit-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+}
+
+/* ---------- 提示与底部操作栏 ---------- */
+.popup-notice {
+  padding: var(--unit-2) var(--unit-4);
+  font-size: var(--popup-small);
+}
+
+.popup-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--unit-2);
+  padding: var(--unit-2) var(--unit-4);
+  border-top: 1px solid var(--secondary-border-color);
+}
+
+.popup-footer-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.popup-footer-submit {
+  display: flex;
+  align-items: center;
+  gap: var(--unit-3);
+  margin-left: auto;
+}
+
+.popup-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success-color);
+  font-size: var(--popup-small);
+}
+
+/* ---------- 空状态：未配置 / 不可收藏 / 读取失败 ---------- */
+.popup-empty {
+  display: grid;
+  gap: var(--unit-2);
+  padding: var(--unit-6) var(--unit-5);
+  text-align: center;
+}
+
+.popup-empty--compact {
+  gap: var(--unit-3);
+  padding: var(--unit-8) var(--unit-5);
+}
+
+.popup-empty-icon {
+  display: flex;
+  justify-content: center;
+  color: var(--secondary-text-color);
+}
+
+.popup-empty-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.popup-empty-body {
+  margin: 0;
+  color: var(--secondary-text-color);
+  font-size: var(--popup-small);
+  line-height: 1.6;
+}
+
+.popup-empty-hint {
+  margin: 0;
+  color: var(--tertiary-text-color);
+  font-size: var(--popup-small);
+}
+
+.popup-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--unit-2);
+  margin-top: var(--unit-2);
+}
+
+.popup-loading {
+  padding: var(--unit-6);
+  text-align: center;
+}
+
+/* 确认弹窗在 420px 的弹窗里要收窄，否则会顶到边缘 */
+.popup-modal {
+  .modal-container {
+    width: calc(100vw - var(--unit-8));
+    max-width: 340px;
+  }
+
+  .modal-body {
+    font-size: var(--popup-small);
+  }
+}

@@ -1,0 +1,79 @@
+MIT License
+
+Copyright (c) 2026 linkding-cn-extension contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Third-party notices
+
+This project is a Manifest V3 rewrite built around the linkding-cn capability
+model. It reuses assets and API conventions from the projects below.
+
+1. sissbruecker/linkding-extension
+   https://github.com/sissbruecker/linkding-extension
+   MIT License, Copyright (c) 2021 Sascha Ißbrücker
+
+   Reused verbatim:
+   - public/icons/*.png (toolbar and logo icons)
+
+   Adapted:
+   - public/styles/theme-light.css, public/styles/theme-dark.css
+     (Spectre-based linkding theme carried over from the upstream extension,
+     then trimmed with PurgeCSS to the selectors used by the popup and options
+     pages; the :root variables and pseudo-class rules are preserved)
+   - public/styles/index.css (adapted from the upstream styles/index.css)
+
+   Reused as reference / adapted (rewritten or extended code):
+   - LinkdingApi class name, endpoint set and request conventions
+     (src/core/api.ts is a rewrite with a generic request layer)
+   - disable_scraping / disable_html_snapshot query flags
+   - toolbar badge concept and SingleFile extension IDs
+   - tag autocomplete interaction, including the getCurrentWord(Bounds)
+     naming used by the tag kernel
+   - src/ui/icons.ts: SVG path data and template structure adapted from
+     src/icons.js; the status-chip icons are adapted from the Tabler-derived
+     SVG set shipped with linkding's shared templates
+
+2. WooHooDai/linkding-cn
+   https://github.com/WooHooDai/linkding-cn
+   MIT License, Copyright (c) 2019 Sascha Ißbrücker (fork of linkding)
+
+   Reused as reference only, with no server-side code copied:
+   - the server-side metadata extraction semantics that the extension
+     mirrors on the client: JSON-LD, OpenGraph/meta tags, title, author
+     and preview image
+   - the capability and endpoint model exposed by
+     bookmarks/api/extension_meta.py (auto_tags, trash, pinyin_tags,
+     bundles and the rules version)
+
+3. Tabler Icons
+   https://github.com/tabler/tabler-icons
+   MIT License, Copyright (c) 2020-2026 Paweł Kuna
+
+   Reused: the line-icon paths used by linkding and the upstream extension
+   (including src/ui/icons.ts) originate from Tabler Icons.
+
+The tag kernel under vendor/ is synced from linkding-cn and is not relicensed
+by this project.
+
+The MIT permission text and disclaimer in the first section of this file apply
+to each third-party work listed above, with the copyright holder identified in
+the corresponding entry.

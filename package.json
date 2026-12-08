@@ -1,0 +1,51 @@
+{
+  "name": "linkding-cn-extension",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "type": "module",
+  "description": "linkding-cn 浏览器扩展（Chrome / Firefox，MV3）",
+  "license": "MIT",
+  "author": "WooHooDai",
+  "homepage": "https://github.com/WooHooDai/linkding-cn-extension",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WooHooDai/linkding-cn-extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WooHooDai/linkding-cn-extension/issues"
+  },
+  "scripts": {
+    "sync:kernel": "node scripts/sync-kernel.mjs",
+    "check:kernel": "node scripts/check-kernel.mjs",
+    "build:background": "vite build --config vite.background.config.ts",
+    "build": "node scripts/sync-kernel.mjs && vite build --mode chrome && npm run build:background -- --mode chrome && npm run build:content -- --mode chrome && vite build --mode firefox && npm run build:background -- --mode firefox && npm run build:content -- --mode firefox && node scripts/package.mjs",
+    "dev": "node scripts/sync-kernel.mjs && npm run build:background -- --mode chrome && npm run build:content -- --mode chrome && vite build --mode chrome --watch",
+    "test": "vitest run && node scripts/check-kernel.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:live": "vitest run tests/live.test.ts",
+    "build:content": "vite build --config vite.content.config.ts",
+    "test:e2e": "node tests/e2e/smoke.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{ts,css,html}\" \"tests/**/*.{ts,mjs}\" \"scripts/*.mjs\" \"*.{js,json,yml,md}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css,html}\" \"tests/**/*.{ts,mjs}\" \"scripts/*.mjs\" \"*.{js,json,yml,md}\""
+  },
+  "dependencies": {
+    "lit": "^3.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/chrome": "^0.0.287",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "jsdom": "^31.0.1",
+    "playwright-core": "^1.65.2",
+    "prettier": "^3.10.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

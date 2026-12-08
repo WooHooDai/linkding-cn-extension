@@ -1,0 +1,29 @@
+# 依赖与构建产物
+node_modules/
+dist/
+*.zip
+.vite/
+*.timestamp-*.mjs
+*.tsbuildinfo
+
+# 测试与缓存
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+.eslintcache
+
+# 本地环境与日志
+.env*
+!.env.example
+*.log
+
+# 打包工具产物
+web-ext-artifacts/
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

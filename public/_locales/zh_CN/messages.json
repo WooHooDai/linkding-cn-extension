@@ -1,0 +1,25 @@
+{
+  "extensionName": {
+    "message": "linkding-cn 书签管理器",
+    "description": "浏览器里显示的扩展名称"
+  },
+  "extensionShortName": {
+    "message": "linkding-cn",
+    "description": "短名称，Chrome 限制 12 个字符"
+  },
+  "extensionDescription": {
+    "message": "为 linkding-cn（以及上游 linkding）添加书签：拼音标签补全、自动标签、稍后读、归档与回收站。"
+  },
+  "actionTitle": {
+    "message": "添加到 linkding-cn"
+  },
+  "commandAdd": {
+    "message": "激活扩展（收藏当前页面）"
+  },
+  "commandSearch": {
+    "message": "搜索 linkding-cn 书签"
+  },
+  "commandSilent": {
+    "message": "静默收藏当前页面"
+  }
+}

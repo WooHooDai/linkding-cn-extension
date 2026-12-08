@@ -1,0 +1,11 @@
+/*
+ * 两个页面共用的补充样式：配色与基础控件全部来自随扩展携带的 linkding 主题
+ * （theme-light / theme-dark / index.css）。
+ */
+
+/* 组件宿主：Lit 渲染到 light DOM，宿主默认 inline，需要显式成块 */
+ldcn-bookmark-form,
+ldcn-options,
+ldcn-tag-input {
+  display: block;
+}
