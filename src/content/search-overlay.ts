@@ -1052,7 +1052,7 @@ async function toggleOverlay(): Promise<void> {
     syncState();
   };
 
-  const run = async () => {
+  const run = async ({ recordSearch = true }: { recordSearch?: boolean } = {}) => {
     const query = input.value.trim();
     const id = ++requestId;
 
@@ -1134,43 +1134,34 @@ async function toggleOverlay(): Promise<void> {
     pending = false;
     syncState();
     // 回车/进入过滤器都算一次真实搜索：带过滤器时记成 `~<id> 关键词`
-    void post({ type: "ldcn:record-search", query, bundleId, instanceId });
+    if (recordSearch) {
+      void post({ type: "ldcn:record-search", query, bundleId, instanceId });
+    }
   };
 
-  /** 正在应用其它标签页的状态：此时不要再把自己的状态广播回去 */
-  let applyingRemote = false;
-  let syncTimer: number | undefined;
-
+  /** 关掉之后要留给下一次打开的内容：查询词和筛选，结果不进记录 */
   const snapshotState = (): SearchSessionState => ({
     instanceId,
     inputValue: input.value,
     lastQuery,
     pending,
-    mode,
     bundleId,
-    // 同步给别的标签页的必须是名字，不能是把 id 当名字传过去
+    // 落库的必须是名字，不能把 id 当名字存下来
     bundleName: bundleId ? bundleLabel(bundleId, bundleName) : "",
-    results: results.map(({ title, url, tags, favicon }) => ({
-      title,
-      url,
-      tags,
-      favicon,
-    })),
-    sections: sections.map(({ title, from, clear }) => ({ title, from, clear })),
-    openedCount,
-    hasMore,
-    activeIndex,
     pinnedSearches: [...pinnedSearches],
     recentSearches: [...recentSearches],
   });
 
+  let syncTimer: number | undefined;
+
   const syncState = () => {
-    if (applyingRemote || !host.isConnected) return;
+    if (!host.isConnected) return;
     void post({ type: "ldcn:search-session-update", state: snapshotState() });
   };
 
+  /** 连续输入时合并成一次写入，别在每次按键都发一条消息 */
   const scheduleSync = (delay = 0) => {
-    if (applyingRemote || !host.isConnected) return;
+    if (!host.isConnected) return;
     if (syncTimer) window.clearTimeout(syncTimer);
     syncTimer = window.setTimeout(() => {
       syncTimer = undefined;
@@ -1178,72 +1169,41 @@ async function toggleOverlay(): Promise<void> {
     }, delay);
   };
 
-  /** 另一个标签页的状态更新：只渲染，不再回写，避免来回广播 */
-  const applyRemoteState = (state: SearchSessionState) => {
-    applyingRemote = true;
-    try {
-      // 远端状态优先：作废本地还在飞的请求，避免晚到的响应把共享状态覆盖回去。
-      requestId += 1;
-      loadingMore = false;
-      if (suggestTimer) window.clearTimeout(suggestTimer);
-      const selection = input.selectionStart ?? input.value.length;
-      input.value = state.inputValue;
-      if (document.activeElement === input) {
-        const end = Math.min(selection, input.value.length);
-        input.setSelectionRange(end, end);
-      }
-      instanceId = state.instanceId;
-      if ([...picker.options].some((option) => option.value === instanceId)) {
-        picker.value = instanceId;
-      }
-      lastQuery = state.lastQuery;
-      pending = Boolean(state.pending);
-      mode = state.mode;
-      bundleId = labels.bundles ? state.bundleId : null;
-      // 远端状态可能来自还没拿到列表的标签页（名字是 id 串），这里按 id 重新解析一次
-      bundleName = "";
-      if (bundleId) {
-        bundleName = resolveBundleLabel(bundleId, {
-          flat: bundleList,
-          cache: labels.bundleNames,
-          fallback: state.bundleName,
-        });
-      }
-      results = state.results.map(({ title, url, tags, favicon }) => ({
-        title,
-        url,
-        tags,
-        favicon,
-      }));
-      sections = state.sections.map(({ title, from, clear }) => ({ title, from, clear }));
-      openedCount = state.openedCount;
-      hasMore = Boolean(state.hasMore);
-      activeIndex = Math.min(Math.max(0, state.activeIndex), Math.max(0, results.length - 1));
-      pinnedSearches = [...state.pinnedSearches];
-      recentSearches = [...state.recentSearches];
-      suggestions = [];
-      suggestBox.hidden = true;
-      suggestBox.innerHTML = "";
-      body.hidden = false;
-      renderBundleBar();
-
-      if (pending) {
-        chipsBox.hidden = true;
-        body.innerHTML = "";
-        if (helpVisible && input.value.trim()) {
-          const hint = document.createElement("div");
-          hint.className = "empty-state";
-          hint.textContent = labels.pendingHint;
-          body.append(hint);
-        }
-        updateFooterHint();
-      } else {
-        render();
-        renderChips();
-      }
-    } finally {
-      applyingRemote = false;
+  /**
+   * 打开时恢复上次的输入框内容和筛选条件。
+   *
+   * 结果不恢复：全局只有一个搜索框，每次打开都按这份查询重新拉一份最新列表，
+   * 否则别处新收藏的书签不会出现在这份旧列表里。
+   */
+  const applyRestoredState = (state: SearchSessionState) => {
+    requestId += 1;
+    loadingMore = false;
+    if (suggestTimer) window.clearTimeout(suggestTimer);
+    input.value = state.inputValue;
+    instanceId = state.instanceId;
+    if ([...picker.options].some((option) => option.value === instanceId)) {
+      picker.value = instanceId;
     }
+    lastQuery = state.lastQuery;
+    pending = Boolean(state.pending);
+    // 实例不支持分类时，旧记录里的分类不能让 UI 显示假筛选
+    bundleId = labels.bundles ? state.bundleId : null;
+    // 旧记录可能来自还没拿到分类列表的时候（名字是 id 串），按 id 重新解析一次
+    bundleName = "";
+    if (bundleId) {
+      bundleName = resolveBundleLabel(bundleId, {
+        flat: bundleList,
+        cache: labels.bundleNames,
+        fallback: state.bundleName,
+      });
+    }
+    pinnedSearches = [...state.pinnedSearches];
+    recentSearches = [...state.recentSearches];
+    suggestions = [];
+    suggestBox.hidden = true;
+    suggestBox.innerHTML = "";
+    body.hidden = false;
+    renderBundleBar();
   };
 
   const closeFromRemote = () => {
@@ -1256,10 +1216,7 @@ async function toggleOverlay(): Promise<void> {
 
   const onSessionEvent = (message: SearchSessionEvent | OverlayCommandEvent | undefined) => {
     if (!message || !host.isConnected) return;
-    if (message.type === "ldcn:search-session-sync") {
-      applyRemoteState(message.state);
-      return;
-    }
+    // 被新打开的搜索框顶掉：全局只留一个，这里安静地收掉自己
     if (message.type === "ldcn:search-session-close") closeFromRemote();
     // 停在搜索专用页上再按一次快捷键：收起搜索（那个临时页会自己关掉）
     if (message.type === "ldcn:overlay-toggle") close();
@@ -1682,10 +1639,14 @@ async function toggleOverlay(): Promise<void> {
   // 先把过滤器列表拉起来：历史 chip 和过滤器栏里的 `~<id>` 要立刻换成名字，
   // 恢复的会话状态里也可能带着上一次的过滤器，不能等用户再搜一次才去取。
   void ensureBundles();
-  const initial = await post<SearchSessionState | null>({ type: "ldcn:search-session-open" });
+  const restored = await post<SearchSessionState | null>({ type: "ldcn:search-session-open" });
   if (!host.isConnected) return;
-  if (initial && Array.isArray(initial.results)) applyRemoteState(initial);
-  else void run();
+  if (restored) applyRestoredState(restored);
+  const typed = input.value.trim();
+  // 输入框里还有没回车的词：只把它放回输入框，等用户自己决定要不要搜
+  if (restored?.pending && typed && typed !== restored.lastQuery) showPendingHint();
+  // 结果一律重新拉：旧列表可能已经过期，也可能刚被别处的收藏改过
+  else void run({ recordSearch: false });
 }
 
 void toggleOverlay();

@@ -169,79 +169,6 @@ try {
   await options.waitForTimeout(200);
   assert.equal(await options.evaluate(() => scrollY), scrollBefore, "结果列表到底后滚轮透传了");
 
-  // 全局单例：两个标签页的浮层共享输入、结果和关闭动作。
-  // popup 早前注入的浮层一直没关，options 这次打开应该直接看到同一份状态。
-  const popupOverlay = popup.locator("#ldcn-search-overlay");
-  const optionsOverlay = options.locator("#ldcn-search-overlay");
-  assert.equal(await popupOverlay.count(), 1, "popup 的浮层不见了");
-  assert.equal(await optionsOverlay.count(), 1, "options 的浮层不见了");
-  await optionsOverlay.locator(".search-input").fill("shared query");
-  await options.waitForTimeout(250);
-  assert.equal(
-    await popupOverlay.locator(".search-input").inputValue(),
-    "shared query",
-    "另一个标签页没有同步输入中的查询词",
-  );
-  await optionsOverlay.locator(".search-input").press("Enter");
-  await options.waitForTimeout(300);
-  assert.equal(
-    await popupOverlay.locator(".search-input").inputValue(),
-    "shared query",
-    "搜索结果没有同步到另一个标签页",
-  );
-
-  // 从第三个标签页更新共享状态，两个已经打开的浮层都应拿到结果和分类。
-  const driver = await context.newPage();
-  await driver.goto(`chrome-extension://${extensionId}/options/index.html`);
-  await driver.evaluate(async () => {
-    await chrome.runtime.sendMessage({ type: "ldcn:search-session-open" });
-    await chrome.runtime.sendMessage({
-      type: "ldcn:search-session-update",
-      state: {
-        instanceId: "",
-        inputValue: "shared query",
-        lastQuery: "shared query",
-        pending: false,
-        mode: "search",
-        bundleId: 7,
-        bundleName: "Work",
-        results: [
-          { title: "Shared result", url: "https://example.com/shared", tags: "", favicon: null },
-        ],
-        sections: [{ title: "Results", from: 0 }],
-        openedCount: 0,
-        hasMore: false,
-        activeIndex: 0,
-        pinnedSearches: [],
-        recentSearches: [],
-      },
-    });
-  });
-  await options.waitForTimeout(300);
-  assert.equal(await optionsOverlay.locator(".item").count(), 1, "options 没有收到结果");
-  assert.equal(await popupOverlay.locator(".item").count(), 1, "popup 没有收到结果");
-  assert.equal(
-    await optionsOverlay.locator(".bundle-name").textContent(),
-    "Work",
-    "options 没有同步分类",
-  );
-  assert.equal(
-    await popupOverlay.locator(".bundle-name").textContent(),
-    "Work",
-    "popup 没有同步分类",
-  );
-  await driver.close();
-
-  // 任意一个浮层关闭，另一个也应关闭（这里从后打开的 options 发起）。
-  await optionsOverlay.evaluate((host) => host.dispatchEvent(new Event("ldcn:overlay-close")));
-  await options.waitForTimeout(400);
-  assert.equal(await options.locator("#ldcn-search-overlay").count(), 0, "主动关闭的浮层没关");
-  assert.equal(
-    await popup.locator("#ldcn-search-overlay").count(),
-    0,
-    "另一个标签页的浮层没有跟着关闭",
-  );
-
   const injectOverlay = async (page) => {
     await page.evaluate(() => {
       if (document.querySelector("#ldcn-search-overlay")) return;
@@ -258,6 +185,33 @@ try {
       .evaluate((host) => host.dispatchEvent(new Event("ldcn:overlay-close")));
     await page.waitForSelector("#ldcn-search-overlay", { state: "detached" });
   };
+
+  // 全局单例：后打开的搜索框要收掉先前那个，只留一个。
+  // popup 早前注入的浮层一直没关，options 这次打开应当把它顶掉。
+  assert.equal(
+    await popup.locator("#ldcn-search-overlay").count(),
+    0,
+    "在别的标签页打开搜索框后，旧浮层没有被收掉",
+  );
+  const optionsOverlay = options.locator("#ldcn-search-overlay");
+  await optionsOverlay.locator(".search-input").fill("shared query");
+  await options.waitForTimeout(300);
+
+  // 反过来再顶一次：在 popup 里打开，options 的浮层要消失，查询词交给新的这个。
+  await injectOverlay(popup);
+  await options.waitForTimeout(400);
+  assert.equal(
+    await options.locator("#ldcn-search-overlay").count(),
+    0,
+    "新打开的搜索框没有收掉前一个标签页的浮层",
+  );
+  assert.equal(
+    await popup.locator("#ldcn-search-overlay").locator(".search-input").inputValue(),
+    "shared query",
+    "新打开的搜索框没有继承上一次的查询词",
+  );
+  await closeOverlay(popup);
+  await options.waitForTimeout(200);
 
   // 「从不」：关掉后重新打开应回到空搜索。
   await injectOverlay(options);
@@ -326,40 +280,8 @@ try {
   await closeOverlay(options);
   await options.waitForTimeout(300);
 
-  // 点击结果打开网页后，搜索浮层本身不能自动退出。
-  await options.evaluate(async () => {
-    // 先登记这个标签页为「打开状态」，再写入测试用的共享结果。
-    await chrome.runtime.sendMessage({ type: "ldcn:search-session-open" });
-    await chrome.runtime.sendMessage({
-      type: "ldcn:search-session-update",
-      state: {
-        instanceId: "",
-        inputValue: "click test",
-        lastQuery: "click test",
-        pending: false,
-        mode: "search",
-        bundleId: null,
-        bundleName: "",
-        results: [{ title: "Example", url: "https://example.com", tags: "", favicon: null }],
-        sections: [],
-        openedCount: 0,
-        hasMore: false,
-        activeIndex: 0,
-        pinnedSearches: [],
-        recentSearches: [],
-      },
-    });
-  });
-  await injectOverlay(options);
-  await options.locator("#ldcn-search-overlay").locator(".item").click();
-  await options.waitForTimeout(400);
-  assert.equal(
-    await options.locator("#ldcn-search-overlay").count(),
-    1,
-    "点击搜索结果后浮层自动退出了",
-  );
-
   // + / - 存在性条件：候选只来自已知维度，选中后插入的是 +tag 这种完整条件。
+  await injectOverlay(options);
   const presenceInput = options.locator("#ldcn-search-overlay").locator(".search-input");
   await presenceInput.fill("+ta");
   await options.waitForTimeout(200);
@@ -521,6 +443,120 @@ try {
     "跟随系统（浅色）时浮层不是浅色面板",
   );
   await lightSearchPage.close();
+
+  // 结果每次打开都重新拉：关掉之后服务端又多了一条，重新打开要能看到。
+  // 这里在 service worker 里替换 fetch，充当一个书签列表可控的假实例。
+  await worker.evaluate(async () => {
+    globalThis.__fakeSearch = {
+      bookmarks: [{ id: 1, url: "https://site.example/old", title: "site old", tag_names: [] }],
+      calls: 0,
+    };
+    globalThis.fetch = async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      const parsed = new URL(url);
+      const json = (body) =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      if (parsed.pathname === "/api/bookmarks/") {
+        globalThis.__fakeSearch.calls += 1;
+        const q = parsed.searchParams.get("q") ?? "";
+        // 普通词会被改写成 title__icontains=xxx 之类，这里只取词本身做匹配
+        const words = (q.match(/=[^\s]+/g) ?? []).map((part) => decodeURIComponent(part.slice(1)));
+        const items = q
+          ? globalThis.__fakeSearch.bookmarks.filter((item) =>
+              words.every((word) => `${item.title} ${item.url}`.includes(word)),
+            )
+          : globalThis.__fakeSearch.bookmarks;
+        return json({ count: items.length, results: items });
+      }
+      return new Response("{}", { status: 404 });
+    };
+    const current = (await chrome.storage.local.get("ldcn.config"))["ldcn.config"] ?? {};
+    await chrome.storage.local.set({
+      "ldcn.config": {
+        ...current,
+        instances: [
+          {
+            id: "fake",
+            name: "Fake",
+            baseUrl: "https://ld.example.com",
+            token: "t",
+            enabled: true,
+          },
+        ],
+        activeInstanceId: "fake",
+        searchInstanceId: "fake",
+        searchRetention: "always",
+      },
+    });
+  });
+
+  await injectOverlay(options);
+  const staleInput = options.locator("#ldcn-search-overlay").locator(".search-input");
+  await staleInput.fill("site");
+  await staleInput.press("Enter");
+  await options.waitForTimeout(400);
+  assert.equal(
+    await options.locator("#ldcn-search-overlay").locator(".item").count(),
+    1,
+    "假实例没有返回第一条结果",
+  );
+  // 点一条结果打开网页后，搜索浮层本身不能自动退出
+  await options.locator("#ldcn-search-overlay").locator(".item").click();
+  await options.waitForTimeout(400);
+  assert.equal(
+    await options.locator("#ldcn-search-overlay").count(),
+    1,
+    "点击搜索结果后浮层自动退出了",
+  );
+  await closeOverlay(options);
+  await options.waitForTimeout(300);
+  // 计数清零：这里只关心「重新打开时拉了几次列表」，点结果之类的旁路请求不计入
+  await worker.evaluate(() => {
+    globalThis.__fakeSearch.calls = 0;
+  });
+
+  // 关掉浮层之后又收藏了一条：重新打开必须重新拉取，不能沿用旧列表
+  await worker.evaluate(() => {
+    globalThis.__fakeSearch.bookmarks.push({
+      id: 2,
+      url: "https://site.example/new",
+      title: "site new",
+      tag_names: [],
+    });
+  });
+
+  await injectOverlay(options);
+  await options.waitForTimeout(600);
+  assert.equal(
+    await options.locator("#ldcn-search-overlay").locator(".search-input").inputValue(),
+    "site",
+    "没有恢复上一次的查询词",
+  );
+  assert.equal(
+    await options.locator("#ldcn-search-overlay").locator(".item").count(),
+    2,
+    "重新打开没有重新拉取，仍然缺少新收藏的书签",
+  );
+  assert.equal(
+    await worker.evaluate(() => globalThis.__fakeSearch.calls),
+    1,
+    "重新打开时应当只拉一次查询",
+  );
+  const restoredHistory = await worker.evaluate(async () => {
+    const all = await chrome.storage.local.get(null);
+    return Object.entries(all)
+      .filter(([key]) => key.startsWith("ldcn.recent-searches"))
+      .flatMap(([_key, value]) => (Array.isArray(value) ? value : []));
+  });
+  assert.equal(
+    restoredHistory.filter((item) => item === "site").length,
+    1,
+    "重新打开拉取列表不该再记一次搜索历史",
+  );
+  await closeOverlay(options);
 
   for (const page of context.pages()) {
     if (page !== options && page !== popup) await page.close();

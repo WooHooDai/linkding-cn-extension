@@ -1,35 +1,19 @@
-/** 搜索浮层的一行结果：只保留重新渲染需要的字段 */
-export interface SearchSessionResult {
-  title: string;
-  url: string;
-  tags: string;
-  favicon?: string | null;
-}
-
-/** 结果列表里的分区标题（最近打开时用） */
-export interface SearchSessionSection {
-  title: string;
-  from: number;
-  clear?: "opened";
-}
-
-/** 所有标签页共享的搜索浮层状态；DOM 仍是每页一份，状态只有这一份 */
+/**
+ * 搜索浮层关掉后要留给下一次打开的内容：查询词、筛选和实例。
+ *
+ * 结果不进这里 —— 全局只有一个搜索框，每次打开都重新拉一份最新列表，
+ * 缓存结果只会让用户看到过期数据。
+ */
 export interface SearchSessionState {
   instanceId: string;
   /** 输入框里的当前文本，可能还没有回车执行 */
   inputValue: string;
-  /** 已经执行过、结果对应的查询词 */
+  /** 已经执行过、输入框当前文本对应的查询词 */
   lastQuery: string;
-  /** 输入变了但还没执行，界面暂时显示「按回车搜索」 */
+  /** 输入变了但还没执行：界面上是「按回车搜索」，重新打开时也不替用户搜 */
   pending: boolean;
-  mode: "recent" | "search";
   bundleId: number | null;
   bundleName: string;
-  results: SearchSessionResult[];
-  sections: SearchSessionSection[];
-  openedCount: number;
-  hasMore: boolean;
-  activeIndex: number;
   pinnedSearches: string[];
   recentSearches: string[];
 }
@@ -37,10 +21,8 @@ export interface SearchSessionState {
 /** 页面内搜索浮层的宿主 id：内容脚本注入和搜索专用页共用同一个 */
 export const OVERLAY_HOST_ID = "ldcn-search-overlay";
 
-/** background → 各标签页浮层的同步事件 */
-export type SearchSessionEvent =
-  | { type: "ldcn:search-session-sync"; state: SearchSessionState }
-  | { type: "ldcn:search-session-close" };
+/** background → 浮层的收起事件：被新的搜索框顶掉时也走这里 */
+export type SearchSessionEvent = { type: "ldcn:search-session-close" };
 
 /** background → 浮层的指令：再按一次搜索快捷键就是收起 */
 export type OverlayCommandEvent = { type: "ldcn:overlay-toggle" };

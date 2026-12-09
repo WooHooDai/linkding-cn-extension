@@ -9,7 +9,13 @@ const SEARCH_URL = "chrome-extension://abc/search/index.html";
 const stored: Record<string, unknown> = {};
 
 const state: {
-  tabs: Array<{ id: number; url: string; windowId: number; pinned?: boolean }>;
+  tabs: Array<{
+    id: number;
+    url: string;
+    windowId?: number;
+    pinned?: boolean;
+    active?: boolean;
+  }>;
   created: Array<{ url?: string; pinned?: boolean }>;
   updated: Array<{ id: number; props: Record<string, unknown> }>;
   focused: number[];
@@ -112,6 +118,21 @@ describe("收起时回到触发页", () => {
     await closeSearchPage(99);
     expect(state.updated).toEqual([]);
     expect(state.removed).toEqual([99]);
+  });
+
+  it("在后台被顶掉时安静移除：不切换标签页也不抢窗口焦点", async () => {
+    const { closeSearchPage, openSearchPage } = await import("../src/background/action.js");
+    state.tabs = [
+      { id: 1, url: "chrome://settings/", windowId: 5 },
+      { id: 2, url: SEARCH_URL, windowId: 6, pinned: true, active: false },
+    ];
+    await openSearchPage(1);
+    state.updated = [];
+    state.focused = [];
+    await closeSearchPage(2);
+    expect(state.updated).toEqual([]);
+    expect(state.focused).toEqual([]);
+    expect(state.removed).toEqual([2]);
   });
 
   it("触发页就是自己（在搜索页上再按快捷键）：不做额外切换", async () => {

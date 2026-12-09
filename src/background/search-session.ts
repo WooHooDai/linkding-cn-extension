@@ -5,10 +5,18 @@ import { browser } from "../core/storage.js";
 const api = browser();
 const KEY = "ldcn.search-session";
 
+/**
+ * 全局单例搜索框的记录。
+ *
+ * 同一时刻只允许一个浮层存在：`openTabId` 指向它所在的标签页。新的搜索框打开
+ * 时先把旧的那个收掉，再把自己登记进来 —— 「最后打开的才是最权威的」，
+ * 也避免两份状态互相覆盖。
+ */
 interface SearchSessionRecord {
+  /** 关闭后要留给下一次打开的内容（只有查询词和筛选，没有结果） */
   state: SearchSessionState | null;
-  /** 当前打开浮层的标签页；为空表示这个的单例已经关闭 */
-  openTabs: number[];
+  /** 唯一打开的浮层所在标签页；null 表示现在没有浮层 */
+  openTabId: number | null;
   /** 关闭后的过期时间；null 表示「总是」保留 */
   expiresAt: number | null;
   /** 上次关闭时间；设置从「总是」改成「限时」时用它计算过期 */
@@ -24,18 +32,19 @@ function store(): any | null {
 const memory = new Map<string, SearchSessionRecord>();
 
 function emptyRecord(): SearchSessionRecord {
-  return { state: null, openTabs: [], expiresAt: null, savedAt: null };
+  return { state: null, openTabId: null, expiresAt: null, savedAt: null };
 }
 
 async function readRecord(): Promise<SearchSessionRecord> {
   const storage = store();
   const stored = storage
-    ? ((await storage.get(KEY))?.[KEY] as SearchSessionRecord | undefined)
+    ? ((await storage.get(KEY))?.[KEY] as Partial<SearchSessionRecord> | undefined)
     : memory.get(KEY);
-  if (!stored || !Array.isArray(stored.openTabs)) return emptyRecord();
+  if (!stored) return emptyRecord();
   return {
     state: stored.state ?? null,
-    openTabs: stored.openTabs.filter((id) => typeof id === "number"),
+    // 老记录（多浮层时代的 openTabs 数组）当作没有浮层：升级时内容脚本也随之失效
+    openTabId: typeof stored.openTabId === "number" ? stored.openTabId : null,
     expiresAt: stored.expiresAt ?? null,
     savedAt: typeof stored.savedAt === "number" ? stored.savedAt : null,
   };
@@ -43,7 +52,7 @@ async function readRecord(): Promise<SearchSessionRecord> {
 
 let operationChain: Promise<void> = Promise.resolve();
 
-/** 读-改-写串行化，避免多个标签页同时更新时互相覆盖 */
+/** 读-改-写串行化，避免多个标签页同时打开时互相覆盖 */
 function serialize<T>(task: () => Promise<T>): Promise<T> {
   const next = operationChain.then(task, task);
   operationChain = next.then(
@@ -59,36 +68,25 @@ async function writeRecord(record: SearchSessionRecord): Promise<void> {
   else memory.set(KEY, record);
 }
 
-/** 返回发送失败的标签页；这些多半已经关掉或不再有浮层，可以顺手从 openTabs 摘掉 */
-async function broadcast(tabIds: number[], event: SearchSessionEvent): Promise<number[]> {
-  const failed: number[] = [];
-  await Promise.all(
-    tabIds.map(async (tabId) => {
-      try {
-        await api.tabs.sendMessage(tabId, event);
-      } catch {
-        failed.push(tabId);
-      }
-    }),
-  );
-  return failed;
+/** 让某个标签页上的浮层收起来；标签页已经关掉时忽略 */
+async function closeOverlayIn(tabId: number): Promise<void> {
+  const event: SearchSessionEvent = { type: "ldcn:search-session-close" };
+  try {
+    await api.tabs.sendMessage(tabId, event);
+  } catch {
+    /* 标签页不在了，或者浮层本来就没挂上 */
+  }
 }
 
-/** 清掉已经不存在的标签页；扩展被重载/崩溃后遗留的 openTabs 不能继续当作活跃视图 */
-async function pruneClosedTabs(record: SearchSessionRecord): Promise<void> {
-  if (!api.tabs?.get) return;
-  const live: number[] = [];
-  await Promise.all(
-    record.openTabs.map(async (tabId) => {
-      try {
-        await api.tabs.get(tabId);
-        live.push(tabId);
-      } catch {
-        /* 标签页已经关闭 */
-      }
-    }),
-  );
-  record.openTabs = live;
+/** 登记过的标签页是否还在：刷新/关闭后不能继续当作活跃视图 */
+async function tabIsOpen(tabId: number): Promise<boolean> {
+  if (!api.tabs?.get) return true;
+  try {
+    await api.tabs.get(tabId);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** 最后一份浮层关闭/销毁时，按配置决定这次会话是否还要留着 */
@@ -109,88 +107,88 @@ async function finishRetention(record: SearchSessionRecord, now = Date.now()): P
   }
 }
 
+/**
+ * 空闲期：按「从不 / 限时」决定旧的查询词还留不留。
+ * 不能让新浮层凭空继承一份过期的查询词。
+ */
+async function expireIdleState(record: SearchSessionRecord, now = Date.now()): Promise<void> {
+  if (!record.state) return;
+  const config = await loadConfig();
+  // 「总是」留下的快照没有 expiresAt；用户后来改成「限时」时要按最后一次关闭时间重算
+  const fallbackExpiresAt =
+    config.searchRetention === "timed" && record.savedAt !== null
+      ? record.savedAt + normalizeRetentionSeconds(config.searchRetentionSeconds) * 1000
+      : null;
+  const expiresAt = record.expiresAt ?? fallbackExpiresAt;
+  const expired = expiresAt !== null && expiresAt <= now;
+  if (config.searchRetention === "never" || expired) {
+    record.state = null;
+    record.expiresAt = null;
+    record.savedAt = null;
+  }
+}
+
+/**
+ * 打开浮层：登记这个标签页，并把之前打开的浮层收掉。
+ *
+ * 返回上一次留下的查询词和筛选，供新浮层恢复输入框内容；结果不恢复，
+ * 由浮层自己重新拉一份最新列表。
+ */
 export async function openSearchSession(tabId: number): Promise<SearchSessionState | null> {
   return serialize(async () => {
     const record = await readRecord();
-    const now = Date.now();
-    await pruneClosedTabs(record);
-
-    // 没有任何浮层还开着时，这里是在恢复上一次搜索：
-    // 「从不」或已过期就清掉，不能让新标签页凭空继承旧结果。
-    if (!record.openTabs.length) {
-      const config = await loadConfig();
-      // 「总是」留下的快照没有 expiresAt；如果用户后来改成「限时」，
-      // 用最后一次关闭时间重新算一次，不能让旧快照永久恢复。
-      const fallbackExpiresAt =
-        config.searchRetention === "timed" &&
-        record.savedAt !== null &&
-        record.savedAt !== undefined
-          ? record.savedAt + normalizeRetentionSeconds(config.searchRetentionSeconds) * 1000
-          : null;
-      const expiresAt = record.expiresAt ?? fallbackExpiresAt;
-      const expired = expiresAt !== null && expiresAt <= now;
-      if (config.searchRetention === "never" || expired) {
-        record.state = null;
-        record.expiresAt = null;
-        record.savedAt = null;
-      }
+    // 登记着的那个标签页已经关掉了：不能继续当成「还开着」
+    if (record.openTabId !== null && !(await tabIsOpen(record.openTabId))) {
+      record.openTabId = null;
+      await finishRetention(record);
     }
+    if (record.openTabId === null) await expireIdleState(record);
 
-    if (!record.openTabs.includes(tabId)) record.openTabs.push(tabId);
+    const previous = record.openTabId;
+    record.openTabId = tabId;
     // 有浮层打开时这份状态就是活的，不按限时窗口清理
     record.expiresAt = null;
     await writeRecord(record);
+    // 先登记自己再收掉旧的：旧浮层收尾时触发的移除消息不会误伤新的这个
+    if (previous !== null && previous !== tabId) await closeOverlayIn(previous);
     return record.state;
   });
 }
 
+/** 只有当前那个浮层能更新状态：别处发来的旧更新一律忽略 */
 export async function updateSearchSession(tabId: number, state: SearchSessionState): Promise<void> {
   await serialize(async () => {
     const record = await readRecord();
-    // 已经关闭的浮层不再参与同步：避免关闭和最后一次输入的回包乱序，
-    // 把「已经空掉」的会话又写回来。
-    if (!record.openTabs.includes(tabId)) return;
+    if (record.openTabId !== tabId) return;
     record.state = state;
     record.expiresAt = null;
     await writeRecord(record);
-    const failed = await broadcast(
-      record.openTabs.filter((id) => id !== tabId),
-      { type: "ldcn:search-session-sync", state },
-    );
-    if (failed.length) {
-      record.openTabs = record.openTabs.filter((id) => !failed.includes(id));
-      await writeRecord(record);
-    }
   });
 }
 
-/**
- * 任一浮层主动关闭 = 整个单例关闭：广播给其它已经打开的浮层，
- * 再按「从不 / 总是 / 限时」决定这份状态是否留给下一次打开。
- */
+/** 主动关闭：清空登记并按「从不 / 总是 / 限时」决定这份状态是否留给下一次 */
 export async function closeSearchSession(tabId: number): Promise<void> {
   await serialize(async () => {
     const record = await readRecord();
-    const tabs = record.openTabs.filter((id) => id !== tabId);
-    record.openTabs = [];
+    if (record.openTabId !== tabId) return;
+    record.openTabId = null;
     await finishRetention(record);
     await writeRecord(record);
-    await broadcast(tabs, { type: "ldcn:search-session-close" });
   });
 }
 
-/** 标签页关闭/刷新时只移除这个视图；其它标签页还开着就继续共享 */
+/** 标签页关闭/刷新时清掉登记；只有登记的就是这个标签页才处理 */
 export async function removeSearchSessionTab(tabId: number): Promise<void> {
   await serialize(async () => {
     const record = await readRecord();
-    if (!record.openTabs.includes(tabId)) return;
-    record.openTabs = record.openTabs.filter((id) => id !== tabId);
-    if (!record.openTabs.length) await finishRetention(record);
+    if (record.openTabId !== tabId) return;
+    record.openTabId = null;
+    await finishRetention(record);
     await writeRecord(record);
   });
 }
 
-/** 扩展安装/升级时内容脚本已经失效，旧 openTabs 不能带进新版本 */
+/** 扩展安装/升级时内容脚本已经失效，旧的登记不能带进新版本 */
 export async function clearSearchSession(): Promise<void> {
   const storage = store();
   if (storage) await storage.remove(KEY);

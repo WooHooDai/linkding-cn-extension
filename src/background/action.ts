@@ -213,11 +213,18 @@ async function takeSearchOrigin(): Promise<number | null> {
  *
  * 直接移除的话浏览器会挑一个相邻标签页，可能跳到完全无关的地方；
  * 触发页已经不存在或就是自己时，才交给浏览器默认处理。
+ *
+ * 只有用户就停在这个页面上时才回跳：被别的标签页新开的搜索框顶掉时，
+ * 这个页在后台，这时候把焦点拉到旧的原页等于把用户从刚打开的地方拽走。
  */
 export async function closeSearchPage(tabId?: number): Promise<void> {
   if (typeof tabId !== "number") return;
+  const closing = await api.tabs.get(tabId).catch(() => undefined);
+  // 查不到这个标签页时按「人就在上面」处理：宁可多跳一次，也别把用户留在空标签页上
+  const wasActive = closing?.active !== false;
+  // 来源记录无论哪种情况都要清掉，但只有人在这个页面上时才回跳
   const originTabId = await takeSearchOrigin();
-  if (originTabId !== null && originTabId !== tabId) {
+  if (wasActive && originTabId !== null && originTabId !== tabId) {
     const origin = await api.tabs.get(originTabId).catch(() => undefined);
     if (origin?.id !== undefined) {
       await api.tabs.update(originTabId, { active: true }).catch(() => {});
