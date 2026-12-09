@@ -50,7 +50,7 @@ import { resolveLang, t, type Lang } from "../i18n/index.js";
 import { forgetBookmark, rememberBookmarkState } from "./badge.js";
 import { faviconDataUrl } from "./favicon.js";
 import { currentInstance } from "./instance.js";
-import { finishSnapshot } from "./snapshot.js";
+import { finishSnapshot, openReader } from "./snapshot.js";
 import { closeSearchPage } from "./action.js";
 
 const api = browser();
@@ -402,6 +402,9 @@ const messageHandlers: {
     await closeSearchPage(context.sender.tab?.id);
     return true;
   },
+
+  // 阅读页：没有快照时先用浏览器里的 SingleFile 生成并上传，失败只提示原因
+  "ldcn:open-reader": async (message) => openReader(message),
 
   "ldcn:snapshot": async (message) => finishSnapshot(message),
 };

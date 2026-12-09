@@ -13,6 +13,7 @@ A companion browser extension for [linkding-cn](https://github.com/WooHooDai/lin
   - Automatic snapshot: capture and upload a SingleFile snapshot when bookmarking; a successful upload never triggers a second server snapshot, and failures show the exact reason and never save a basic HTML fallback
   - Server-side fallback: requested only when the automatic snapshot fails; the instance's automatic snapshot setting decides whether it actually creates one
   - Manual snapshot: on an already-bookmarked page, use the snapshot icon below the author/date line to view the latest snapshot; click + when there is no snapshot or ↻ when one exists to invoke the current browser's SingleFile extension and replace the latest snapshot, without triggering a server-side rebuild
+  - Reader page: when the bookmark has no snapshot yet, clicking “Reader page” creates and uploads one with SingleFile first and only opens it on success; on failure you get the reason instead of a silent server-side snapshot
 - Editing
   - In-place editing: click the icon to edit the title, author, tags, bookmark state (unread, shared), description, and notes
   - **Quick tags**: after configuring quick tags, click them in the panel to add or remove tags

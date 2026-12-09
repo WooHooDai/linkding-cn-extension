@@ -935,6 +935,52 @@ export class BookmarkForm extends LitElement {
     }
   }
 
+  /**
+   * 阅读页：有快照直接打开；没有快照先让浏览器里的 SingleFile 生成并上传，
+   * 成功才打开。失败只提示原因，不请求服务端补建，也不打开一个空阅读页。
+   */
+  private async openReader() {
+    const { existing, lang, latestSnapshot } = this.model;
+    if (!existing || !this.api || this.model.snapshotting) return;
+    const readerUrl = this.api.readerViewUrl(existing.id);
+    if (latestSnapshot) {
+      void browser().tabs.create({ url: readerUrl });
+      return;
+    }
+
+    // 抓取在后台做：SingleFile 首次授权会打开它自己的选项页并让弹窗失焦
+    this.setModel({ snapshotting: true, error: "" });
+    try {
+      const opened = await browser().runtime.sendMessage?.({
+        type: "ldcn:open-reader",
+        bookmarkId: existing.id,
+        url: existing.url,
+        readerUrl,
+        tabId: this.model.tabId,
+        instanceId: this.instance?.id ?? "",
+        hasSnapshot: false,
+        canCapture: this.canSnapshot(),
+      });
+      const failureNotice =
+        opened || !this.isConnected ? null : await takePanelNotice(existing.url);
+      const nextSnapshot =
+        opened && this.isConnected
+          ? ((await this.findLatestSnapshot(this.api, existing.id)) ?? this.model.latestSnapshot)
+          : this.model.latestSnapshot;
+      this.setModel({
+        snapshotting: false,
+        latestSnapshot: nextSnapshot,
+        notice: opened ? "" : failureNotice || t("notice.snapshotSingleFileFailed", lang),
+      });
+    } catch (error) {
+      console.warn("[ldcn] 打开阅读页失败", error);
+      this.setModel({
+        snapshotting: false,
+        notice: t("notice.snapshotSingleFileFailed", lang),
+      });
+    }
+  }
+
   /** 回收站里的书签：先恢复，避免继续编辑一条被隐藏的条目 */
   private async restoreBookmark() {
     const existing = this.model.existing;
@@ -1332,17 +1378,32 @@ export class BookmarkForm extends LitElement {
       <span class="weblink-phrase">${snapshotLabel}${snapshotAction}</span>
     </span>`;
     // 阅读页图标作为状态标记放在链接外面，点击链接本身不包含图标。
+    // 没有快照时先让浏览器里的 SingleFile 生成并上传，成功才打开；
+    // 直接打开会让服务端自己补一份快照，等于静默兜底。
     const readerGroup = html`<span class="weblink-group">
       ${icons.reader(16)}
-      <a
-        class="weblink"
-        href=${readerUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        title=${t("form.readerPage", lang)}
-      >
-        ${t("form.readerPage", lang)}
-      </a>
+      ${
+        latestSnapshot
+          ? html`<a
+              class="weblink"
+              href=${readerUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title=${t("form.readerPage", lang)}
+            >
+              ${t("form.readerPage", lang)}
+            </a>`
+          : html`<button
+              type="button"
+              class="weblink"
+              data-action="reader"
+              title=${t("form.readerPageNeedsSnapshot", lang)}
+              ?disabled=${snapshotting || saving}
+              @click=${() => this.openReader()}
+            >
+              ${t("form.readerPage", lang)}
+            </button>`
+      }
     </span>`;
 
     return html` <div class="detail-weblinks">${snapshotGroup} ${readerGroup}</div> `;

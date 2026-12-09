@@ -851,6 +851,51 @@ describe("收藏弹窗", () => {
     });
   });
 
+  it("没有快照时阅读页是按钮：点击后先让浏览器生成快照，失败只提示不改用服务端", async () => {
+    installExistingFetch(["软件"]);
+    const element = new BookmarkForm();
+    document.body.append(element);
+    await vi.waitFor(() => expect(element.querySelector(".detail-weblinks")).toBeTruthy());
+
+    // 没有快照时不该出现可点开的阅读页链接
+    expect(element.querySelector('a[href$="/bookmarks/7/read"]')).toBeNull();
+    const readerButton = element.querySelector<HTMLButtonElement>('[data-action="reader"]');
+    expect(readerButton?.textContent).toContain("阅读页");
+
+    const sendMessage = globalThis.chrome.runtime.sendMessage as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    sendMessage.mockImplementation(async (message: { type?: string }) =>
+      message?.type === "ldcn:open-reader" ? false : true,
+    );
+
+    readerButton?.click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("快照保存失败"));
+
+    expect(sendMessage).toHaveBeenCalledWith({
+      type: "ldcn:open-reader",
+      bookmarkId: 7,
+      url: "https://www.python.org/",
+      readerUrl: `${BASE}/bookmarks/7/read`,
+      tabId: 1,
+      instanceId: "i1",
+      hasSnapshot: false,
+      canCapture: true,
+    });
+    // 失败时既不打开阅读页，也绝不请求服务端补建
+    const tabsCreate = globalThis.chrome.tabs.create as unknown as ReturnType<typeof vi.fn>;
+    expect(tabsCreate).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "ldcn:snapshot" }),
+    );
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    expect(
+      fetchMock.mock.calls.some(
+        ([input, init]) => String(input).includes("/snapshot") && init?.method === "POST",
+      ),
+    ).toBe(false);
+  });
+
   it("已有最新快照时显示「最新快照」和重新创建图标，阅读页图标在链接外", async () => {
     installExistingFetch(["软件"], {
       snapshotAssets: [
@@ -878,6 +923,10 @@ describe("收藏弹窗", () => {
 
     const snapshotGroup = element.querySelector(".weblink-group");
     expect(snapshotGroup?.querySelectorAll("svg")).toHaveLength(2);
+
+    // 有快照时阅读页就是普通链接：交给浏览器直接打开，不再走快照流程
+    expect(readerLink?.getAttribute("target")).toBe("_blank");
+    expect(element.querySelector('[data-action="reader"]')).toBeNull();
 
     const createButton = element.querySelector<HTMLButtonElement>('[data-action="snapshot"]');
     expect(createButton?.textContent?.trim()).toBe("");

@@ -93,6 +93,18 @@ export type UiMessage =
   | { type: "ldcn:pinned-searches"; instanceId?: string }
   | { type: "ldcn:recent-opened"; instanceId?: string }
   | { type: "ldcn:open-bookmark"; url: string }
+  /** 阅读页入口：没有快照时先让浏览器生成并上传，成功才打开阅读页 */
+  | {
+      type: "ldcn:open-reader";
+      bookmarkId: number;
+      url: string;
+      readerUrl: string;
+      tabId?: number;
+      instanceId?: string;
+      hasSnapshot: boolean;
+      /** 当前标签页就是这条书签时才抓得到，否则不硬抓 */
+      canCapture: boolean;
+    }
   /** 搜索专用页：浮层关掉后这个临时页请 background 收走 */
   | { type: "ldcn:close-search-tab" }
   | {

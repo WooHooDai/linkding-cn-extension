@@ -95,6 +95,7 @@ const zh = {
   "form.snapshotNone": "暂无快照",
   "form.createSnapshotTip": "调用当前浏览器 SingleFile 插件创建快照",
   "form.readerPage": "阅读页",
+  "form.readerPageNeedsSnapshot": "需要先有快照：点击后用 SingleFile 生成并上传",
   "form.snapshot": "创建快照",
   "form.recreateSnapshot": "重新创建",
   "form.snapshotRunning": "正在创建快照…",
@@ -123,6 +124,11 @@ const zh = {
   "notice.silentTrashed": "该页面已在回收站，打开面板后可以恢复。",
   "notice.silentFailed": "静默收藏失败，请检查网络或实例状态。",
   "notice.snapshotSingleFileFailed": "快照保存失败：SingleFile 没有成功抓取并上传。",
+  "notice.readerNeedsPage":
+    "阅读页需要先有快照，而这条书签不是当前页面，浏览器抓不到它的内容；先打开这条书签的页面，再点快照。",
+  "notice.readerSnapshotFailed":
+    "无法打开阅读页：{reason}。快照只用浏览器里的 SingleFile 生成，没有改用服务端。",
+  "notice.snapshotReasonNoInstance": "没有可用的实例",
   "notice.snapshotFailedReason": "无法创建快照：{reason}。",
   "notice.snapshotServerFallback": "SingleFile 快照失败（{reason}），已由服务端补建。",
   "notice.snapshotFailedServerDisabled":
@@ -373,6 +379,8 @@ const en: Record<TranslationKey, string> = {
   "form.createSnapshotTip":
     "Create a snapshot with the SingleFile extension in the current browser",
   "form.readerPage": "Reader page",
+  "form.readerPageNeedsSnapshot":
+    "A snapshot is required first: click to create and upload one with SingleFile",
   "form.snapshot": "Create snapshot",
   "form.recreateSnapshot": "Recreate",
   "form.snapshotRunning": "Creating snapshot…",
@@ -406,6 +414,11 @@ const en: Record<TranslationKey, string> = {
   "notice.silentFailed": "Silent save failed. Check the network or instance status.",
   "notice.snapshotSingleFileFailed":
     "Snapshot failed: SingleFile did not capture and upload the page.",
+  "notice.readerNeedsPage":
+    "The reader page needs a snapshot first, but this bookmark is not the page you are on, so the browser cannot capture it. Open that bookmark's page and create a snapshot first.",
+  "notice.readerSnapshotFailed":
+    "Cannot open the reader page: {reason}. Snapshots only come from SingleFile in your browser; the server was not asked to create one.",
+  "notice.snapshotReasonNoInstance": "no usable instance",
   "notice.snapshotFailedReason": "Could not create a snapshot: {reason}.",
   "notice.snapshotServerFallback":
     "SingleFile failed ({reason}); the server created a snapshot instead.",

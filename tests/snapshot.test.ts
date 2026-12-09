@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   t: vi.fn(),
   uploadSnapshot: vi.fn(),
   createSnapshot: vi.fn(),
+  createTab: vi.fn(),
 }));
 
 vi.mock("../src/core/config.js", () => ({
@@ -40,7 +41,11 @@ vi.mock("../src/i18n/index.js", () => ({
   t: mocks.t,
 }));
 
-import { finishSnapshot } from "../src/background/snapshot.js";
+vi.mock("../src/core/storage.js", () => ({
+  browser: () => ({ tabs: { create: mocks.createTab } }),
+}));
+
+import { finishSnapshot, openReader } from "../src/background/snapshot.js";
 
 const instance = {
   id: "i1",
@@ -72,6 +77,7 @@ beforeEach(() => {
   mocks.createSnapshot.mockResolvedValue(undefined);
   mocks.setPanelNotice.mockResolvedValue(undefined);
   mocks.clearPanelNotice.mockResolvedValue(undefined);
+  mocks.createTab.mockResolvedValue({ id: 12 });
 });
 
 describe("finishSnapshot：手动按钮只用 SingleFile", () => {
@@ -139,6 +145,130 @@ describe("finishSnapshot：手动按钮只用 SingleFile", () => {
 
     expect(result).toBe(false);
     expect(mocks.createSnapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe("openReader：阅读页依赖快照", () => {
+  const readerUrl = "https://ld.example/bookmarks/7/read";
+
+  it("已有快照时直接打开阅读页，不碰 SingleFile", async () => {
+    const opened = await openReader({
+      bookmarkId: 7,
+      url: "https://example.com/",
+      readerUrl,
+      tabId: 3,
+      instanceId: "i1",
+      hasSnapshot: true,
+      canCapture: true,
+    });
+
+    expect(opened).toBe(true);
+    expect(mocks.createTab).toHaveBeenCalledWith({ url: readerUrl });
+    expect(mocks.captureWithSingleFile).not.toHaveBeenCalled();
+    expect(mocks.createSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("没有快照时先用 SingleFile 生成并上传，成功后才打开阅读页", async () => {
+    const opened = await openReader({
+      bookmarkId: 7,
+      url: "https://example.com/",
+      readerUrl,
+      tabId: 3,
+      instanceId: "i1",
+      hasSnapshot: false,
+      canCapture: true,
+    });
+
+    expect(opened).toBe(true);
+    expect(mocks.captureWithSingleFile).toHaveBeenCalledWith(3);
+    expect(mocks.uploadSnapshot).toHaveBeenCalled();
+    expect(mocks.createSnapshot).not.toHaveBeenCalled();
+    expect(mocks.createTab).toHaveBeenCalledWith({ url: readerUrl });
+  });
+
+  it("没有快照且 SingleFile 抓取失败：提示原因，不补建、不打开阅读页", async () => {
+    mocks.captureWithSingleFile.mockResolvedValue(null);
+
+    const opened = await openReader({
+      bookmarkId: 7,
+      url: "https://example.com/",
+      readerUrl,
+      tabId: 3,
+      instanceId: "i1",
+      hasSnapshot: false,
+      canCapture: true,
+    });
+
+    expect(opened).toBe(false);
+    // 关键：不能静默改用服务端生成
+    expect(mocks.createSnapshot).not.toHaveBeenCalled();
+    expect(mocks.setPanelNotice).toHaveBeenCalledWith(
+      "https://example.com/",
+      "notice.readerSnapshotFailed",
+    );
+    expect(mocks.createTab).not.toHaveBeenCalled();
+  });
+
+  it("没有快照且上传失败：同样只提示，不补建", async () => {
+    mocks.uploadSnapshot.mockRejectedValue(new Error("upload failed"));
+
+    const opened = await openReader({
+      bookmarkId: 7,
+      url: "https://example.com/",
+      readerUrl,
+      tabId: 3,
+      instanceId: "i1",
+      hasSnapshot: false,
+      canCapture: true,
+    });
+
+    expect(opened).toBe(false);
+    expect(mocks.createSnapshot).not.toHaveBeenCalled();
+    expect(mocks.createTab).not.toHaveBeenCalled();
+  });
+
+  it("没有可用实例时只提示，不请求服务端", async () => {
+    mocks.activeInstance.mockReturnValue(null);
+    mocks.usableInstances.mockReturnValue([]);
+    mocks.isInstanceConfigured.mockReturnValue(false);
+
+    const opened = await openReader({
+      bookmarkId: 7,
+      url: "https://example.com/",
+      readerUrl,
+      tabId: 3,
+      hasSnapshot: false,
+      canCapture: true,
+    });
+
+    expect(opened).toBe(false);
+    expect(mocks.createSnapshot).not.toHaveBeenCalled();
+    expect(mocks.setPanelNotice).toHaveBeenCalledWith(
+      "https://example.com/",
+      "notice.readerSnapshotFailed",
+    );
+    expect(mocks.createTab).not.toHaveBeenCalled();
+  });
+
+  it("书签不是当前页面：不硬抓，提示先打开那条书签", async () => {
+    const opened = await openReader({
+      bookmarkId: 7,
+      url: "https://example.com/other",
+      readerUrl,
+      tabId: 3,
+      instanceId: "i1",
+      hasSnapshot: false,
+      canCapture: false,
+    });
+
+    expect(opened).toBe(false);
+    expect(mocks.captureWithSingleFile).not.toHaveBeenCalled();
+    expect(mocks.createSnapshot).not.toHaveBeenCalled();
+    expect(mocks.setPanelNotice).toHaveBeenCalledWith(
+      "https://example.com/other",
+      "notice.readerNeedsPage",
+    );
+    expect(mocks.createTab).not.toHaveBeenCalled();
   });
 });
 

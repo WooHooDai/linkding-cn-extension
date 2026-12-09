@@ -444,6 +444,16 @@ html[data-theme-resolved="dark"] body.popup-page {
   text-decoration: none;
 }
 
+/* 阅读页在没有快照时是按钮：生成快照期间置灰，别让人重复点 */
+.weblink:disabled {
+  color: var(--tertiary-text-color);
+  cursor: default;
+}
+
+.weblink:disabled:hover {
+  color: var(--tertiary-text-color);
+}
+
 .detail-textarea {
   width: 100%;
   max-height: calc(1.5em * 8);
