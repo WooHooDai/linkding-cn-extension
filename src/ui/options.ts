@@ -12,6 +12,7 @@ import {
   type Language,
   type MetadataSource,
   type SearchRetention,
+  type Theme,
   normalizeRetentionSeconds,
 } from "../core/config.js";
 import { TAG_KERNEL_VERSION } from "../core/kernel.js";
@@ -172,7 +173,7 @@ export class OptionsPage extends LitElement {
 
   async init() {
     const config = await loadConfig();
-    applyTheme();
+    applyTheme(config.theme);
     this.setModel({ config, lang: resolveLang(config.language) });
     void this.probeActive();
     void this.loadShortcuts();
@@ -491,6 +492,32 @@ export class OptionsPage extends LitElement {
               ],
               (value) => {
                 this.patchConfig({ language: value });
+                this.persist();
+              },
+            )}
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-copy">
+            <div class="settings-label-row">
+              <span class="settings-label">${t("options.theme", lang)}</span>
+              ${this.tip(t("options.themeHint", lang))}
+            </div>
+          </div>
+          <div class="settings-control">
+            ${this.renderSegmented<Theme>(
+              "theme",
+              config.theme,
+              [
+                { value: "auto", label: t("options.themeAuto", lang) },
+                { value: "light", label: t("options.themeLight", lang) },
+                { value: "dark", label: t("options.themeDark", lang) },
+              ],
+              (value) => {
+                this.patchConfig({ theme: value });
+                // 选了就立刻生效，不用刷新页面
+                applyTheme(value);
                 this.persist();
               },
             )}

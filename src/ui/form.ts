@@ -228,7 +228,7 @@ export class BookmarkForm extends LitElement {
     const config = await loadConfig();
     if (token !== this.initToken) return;
     this.config = config;
-    applyTheme();
+    applyTheme(config.theme);
     // 下拉框只列启用的实例，选中项是「上次弹窗里选的」，没有就回落到设置页的当前实例
     const instance = activeInstance(config);
     this.instance = isInstanceConfigured(instance) ? instance : null;

@@ -436,11 +436,99 @@ try {
     /\/popup\/index\.html$/,
     `收起搜索后没有回到触发它的标签页，当前停在：${activeAfterClose}`,
   );
+  // 主题：默认跟随系统；改成深色后设置页立刻变，搜索页与浮层也跟着变，切回跟随系统再恢复
+  const themeInputs = (value) => options.locator(`input[name="theme"][value="${value}"]`);
+  assert(await themeInputs("auto").isChecked(), "主题默认不是跟随系统");
+  await themeInputs("dark").check();
+  await options.waitForTimeout(200);
+  assert.equal(
+    await options.evaluate(() => document.documentElement.dataset.themeResolved),
+    "dark",
+    "选了深色但设置页没有变深",
+  );
+  assert.equal(
+    await options.evaluate(() =>
+      document.querySelector('link[data-theme="dark"]').getAttribute("media"),
+    ),
+    "all",
+    "深色主题表没有被强制打开",
+  );
+  assert.equal(
+    await options.evaluate(() =>
+      document.querySelector('link[data-theme="light"]').getAttribute("media"),
+    ),
+    "not all",
+    "浅色主题表没有被关掉",
+  );
+  const savedTheme = await worker.evaluate(
+    async () => (await chrome.storage.local.get("ldcn.config"))["ldcn.config"]?.theme ?? null,
+  );
+  assert.equal(savedTheme, "dark", "主题选择没有写进配置");
+
+  // 页面内浮层不靠 media 查询：它读配置，把明暗写在宿主节点上
+  const themeSearchPage = await context.newPage();
+  await themeSearchPage.goto(`chrome-extension://${extensionId}/search/index.html`);
+  await themeSearchPage.waitForSelector("#ldcn-search-overlay", { state: "attached" });
+  assert.equal(
+    await themeSearchPage.evaluate(() => document.documentElement.dataset.themeResolved),
+    "dark",
+    "搜索页没有跟着配置变深",
+  );
+  assert.equal(
+    await themeSearchPage.evaluate(
+      () => document.querySelector("#ldcn-search-overlay").dataset.theme,
+    ),
+    "dark",
+    "浮层没有跟着配置变深",
+  );
+  // 光看属性不够：深色必须真的落到样式上（面板底色应当换成深色那一档）
+  assert.equal(
+    await themeSearchPage.evaluate(() => {
+      const host = document.querySelector("#ldcn-search-overlay");
+      return getComputedStyle(host.shadowRoot.querySelector(".panel")).backgroundColor;
+    }),
+    "rgb(31, 41, 55)",
+    "深色浮层的面板底色没变",
+  );
+  await themeSearchPage.close();
+
+  // 弹窗也要跟着变
+  await popup.reload();
+  await popup.waitForSelector("ldcn-bookmark-form.bookmark-form", { timeout: 5000 });
+  assert.equal(
+    await popup.evaluate(() => document.documentElement.dataset.themeResolved),
+    "dark",
+    "弹窗没有跟着配置变深",
+  );
+
+  // 切回跟随系统：无头浏览器默认是浅色，所以应当回到浅色，浮层也得跟着回到白底
+  await themeInputs("auto").check();
+  await options.waitForTimeout(200);
+  assert.equal(
+    await options.evaluate(() => document.documentElement.dataset.themeResolved),
+    "light",
+    "切回跟随系统后没有按系统明暗回落",
+  );
+  const lightSearchPage = await context.newPage();
+  await lightSearchPage.goto(`chrome-extension://${extensionId}/search/index.html`);
+  await lightSearchPage.waitForSelector("#ldcn-search-overlay", { state: "attached" });
+  assert.equal(
+    await lightSearchPage.evaluate(() => {
+      const host = document.querySelector("#ldcn-search-overlay");
+      return getComputedStyle(host.shadowRoot.querySelector(".panel")).backgroundColor;
+    }),
+    "rgb(255, 255, 255)",
+    "跟随系统（浅色）时浮层不是浅色面板",
+  );
+  await lightSearchPage.close();
+
   for (const page of context.pages()) {
     if (page !== options && page !== popup) await page.close();
   }
   assert.deepEqual(errors, [], `页面运行时有错误：\n${errors.join("\n")}`);
-  console.log("E2E smoke 通过：service worker、popup、消息契约、搜索浮层、搜索专用页、设置页");
+  console.log(
+    "E2E smoke 通过：service worker、popup、消息契约、搜索浮层、搜索专用页、主题、设置页",
+  );
 } finally {
   await context.close();
   rmSync(profile, { recursive: true, force: true });

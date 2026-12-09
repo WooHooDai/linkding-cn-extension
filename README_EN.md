@@ -26,6 +26,7 @@ A companion browser extension for [linkding-cn](https://github.com/WooHooDai/lin
   - History: keeps recent searches and recently opened pages for reuse
   - Saved searches: add frequently used queries from recent searches and reuse them in one click
   - Search page: places the overlay cannot be injected into (system pages, extension pages, the PDF viewer) are searched in the extension's own search page; the page is pinned to a single tab, reused, and closes itself once the overlay is dismissed
+- **Theme**: follow the system, light, or dark; applies to the popup, options page, search page, and the in-page search overlay
 - **Multiple instances / accounts**: connect to multiple instances or accounts and quickly switch the target when bookmarking or searching
 - Manifest V3, supports Chrome, Edge, and Firefox
 - Languages: Simplified Chinese and English

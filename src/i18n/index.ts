@@ -171,6 +171,11 @@ const zh = {
 
   "options.language": "语言",
   "options.languageAuto": "跟随系统",
+  "options.theme": "主题",
+  "options.themeAuto": "跟随系统",
+  "options.themeLight": "浅色",
+  "options.themeDark": "深色",
+  "options.themeHint": "影响弹窗、设置页、搜索页与页面内搜索浮层",
   "options.quickTags": "快捷标签",
   "options.quickTagsHint": "显示在弹窗中的标签下方，点击可快速添加或移除",
   "options.quickTagsPlaceholder": "标签1 标签2",
@@ -455,6 +460,12 @@ const en: Record<TranslationKey, string> = {
 
   "options.language": "Language",
   "options.languageAuto": "System",
+  "options.theme": "Theme",
+  "options.themeAuto": "System",
+  "options.themeLight": "Light",
+  "options.themeDark": "Dark",
+  "options.themeHint":
+    "Applies to the popup, options page, search page, and the in-page search overlay",
   "options.quickTags": "Quick tags",
   "options.quickTagsHint": "Shown under the tag field in the popup; click to add or remove quickly",
   "options.quickTagsPlaceholder": "tag1 tag2",

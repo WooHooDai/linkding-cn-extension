@@ -9,8 +9,10 @@
  * 这个页面只做两件事：把浮层脚本挂上、浮层消失了就把自己收走。
  */
 
+import { loadConfig } from "../core/config.js";
 import { browser } from "../core/storage.js";
 import { OVERLAY_HOST_ID, type UiMessage } from "../core/messages.js";
+import { applyTheme } from "../core/theme.js";
 
 const api = browser();
 /** 浮层是单独构建的 IIFE，按包内绝对路径加载（扩展页 CSP 不允许内联脚本） */
@@ -57,4 +59,11 @@ function mountOverlay(): void {
   document.head.append(script);
 }
 
-mountOverlay();
+/** 先按配置铺一层底色，再挂浮层，避免半路闪一下另一种明暗 */
+async function boot(): Promise<void> {
+  const config = await loadConfig().catch(() => null);
+  applyTheme(config?.theme ?? "auto");
+  mountOverlay();
+}
+
+void boot();

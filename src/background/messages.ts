@@ -171,6 +171,8 @@ const messageHandlers: {
       // 上次拉到的过滤器名字：浮层第一帧就能把 `~<id>` 画成名字，不用等这一次请求回来
       bundleNames: selected ? await readBundleNameCache(selected.id) : {},
       instances: usableInstances(config).map((item) => ({ id: item.id, name: item.name })),
+      // 浮层不读配置，明暗由这里决定：auto 时浮层自己跟系统
+      theme: config.theme,
     };
   },
 

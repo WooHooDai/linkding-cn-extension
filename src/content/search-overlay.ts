@@ -10,6 +10,7 @@ const HOST_ID = OVERLAY_HOST_ID;
 /** 新一次注入关闭旧浮层时，先让旧闭包把「关闭会话」的消息发出去 */
 const CLOSE_EVENT = "ldcn:overlay-close";
 
+import type { Theme } from "../core/config.js";
 import STYLE from "./search-overlay.css?inline";
 import { resolveBundleLabel, type BundleNameCache } from "../core/bundles.js";
 import {
@@ -72,6 +73,8 @@ interface OverlayLabels {
   instances: Array<{ id: string; name: string }>;
   /** 上次拉到的过滤器名字（id → 完整路径），用于列表还没回来时先显示名字 */
   bundleNames: BundleNameCache;
+  /** 明暗偏好：auto 跟系统，light/dark 强制 */
+  theme?: Theme;
 }
 
 interface SearchPage {
@@ -116,6 +119,9 @@ function post<T>(message: UiMessage): Promise<T | undefined> {
     }
   });
 }
+
+/** 系统明暗切换的监听：浮层关掉时摘掉，别留着继续改已移除的节点 */
+let themeWatcher: (() => void) | null = null;
 
 async function toggleOverlay(): Promise<void> {
   const existing = document.getElementById(HOST_ID);
@@ -175,6 +181,24 @@ async function toggleOverlay(): Promise<void> {
 
   const host = document.createElement("div");
   host.id = HOST_ID;
+
+  // 明暗：强制值直接定；auto 跟系统，且系统切换时当场跟着变
+  const darkQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+  const paintTheme = () => {
+    const forced = labels.theme === "light" || labels.theme === "dark" ? labels.theme : null;
+    host.dataset.theme = forced ?? (darkQuery?.matches ? "dark" : "light");
+  };
+  paintTheme();
+  const onSystemTheme = () => {
+    if (labels.theme === "light" || labels.theme === "dark") return;
+    paintTheme();
+  };
+  darkQuery?.addEventListener("change", onSystemTheme);
+  themeWatcher = () => darkQuery?.removeEventListener("change", onSystemTheme);
+
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `
     <style>${STYLE}</style>
@@ -317,6 +341,7 @@ async function toggleOverlay(): Promise<void> {
     if (suggestTimer) window.clearTimeout(suggestTimer);
     void post({ type: "ldcn:search-session-close" });
     stopSyncListener();
+    themeWatcher?.();
     host.remove();
   };
 

@@ -5,6 +5,9 @@ export const CONFIG_KEY = "ldcn.config";
 /** auto = 跟随浏览器语言 */
 export type Language = "auto" | "zh" | "en";
 
+/** auto = 跟随系统明暗；其余为强制浅色 / 深色 */
+export type Theme = "auto" | "light" | "dark";
+
 /** 元数据来源：两种模式都会让服务端抓取，区别只在「显示谁的值」 */
 export type MetadataSource = "server" | "browser";
 
@@ -63,6 +66,8 @@ export interface ExtensionConfig {
   searchRetention: SearchRetention;
   searchRetentionSeconds: number;
   language: Language;
+  /** 扩展各页面（弹窗、设置、搜索页、页面内浮层）的明暗主题 */
+  theme: Theme;
 }
 
 export const DEFAULT_CONFIG: ExtensionConfig = {
@@ -81,6 +86,7 @@ export const DEFAULT_CONFIG: ExtensionConfig = {
   searchRetention: "never",
   searchRetentionSeconds: SEARCH_RETENTION_DEFAULT_SECONDS,
   language: "auto",
+  theme: "auto",
 };
 
 /** 旧版本的扁平配置，只为了迁移时能认出来 */
@@ -99,6 +105,7 @@ interface LegacyConfig {
   closeAddBookmarkWindowOnSaveMs?: number;
   searchInstanceId?: string;
   language?: Language;
+  theme?: Theme;
   useBrowserMetadata?: boolean;
   metadataSource?: MetadataSource;
   runSinglefile?: boolean;
@@ -158,6 +165,9 @@ export function migrateConfig(stored: LegacyConfig): ExtensionConfig {
     config.searchInstanceId = stored.searchInstanceId;
   if (stored.language === "zh" || stored.language === "en" || stored.language === "auto") {
     config.language = stored.language;
+  }
+  if (stored.theme === "light" || stored.theme === "dark" || stored.theme === "auto") {
+    config.theme = stored.theme;
   }
   // 旧布尔开关迁移成两态来源
   if (stored.metadataSource === "browser" || stored.metadataSource === "server") {

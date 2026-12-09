@@ -38,7 +38,7 @@ describe("migrateConfig", () => {
     expect(config.activeInstanceId).toBe(config.instances[0].id);
   });
 
-  it("旧版的默认值/主题字段不再保留，只留下通用开关", () => {
+  it("旧版的废弃字段不再保留，主题沿用到新开关", () => {
     const config = migrateConfig({
       baseUrl: "https://a.b",
       token: "t",
@@ -50,8 +50,17 @@ describe("migrateConfig", () => {
     expect(config.autoClose).toBe(true);
     // 旧的「默认标签」迁移成「快捷标签」
     expect(config.quickTags).toBe("x");
-    expect(config).not.toHaveProperty("theme");
+    // 主题重新成为正式设置，旧值直接沿用
+    expect(config.theme).toBe("dark");
     expect(config).not.toHaveProperty("unreadDefault");
+  });
+
+  it("主题默认跟随系统，认不出取值就回落", () => {
+    expect(DEFAULT_CONFIG.theme).toBe("auto");
+    expect(migrateConfig({}).theme).toBe("auto");
+    expect(migrateConfig({ theme: "light" } as never).theme).toBe("light");
+    expect(migrateConfig({ theme: "auto" } as never).theme).toBe("auto");
+    expect(migrateConfig({ theme: "sepia" } as never).theme).toBe("auto");
   });
 
   it("已经是多实例配置时原样保留，失效的 active 回落到第一个", () => {
