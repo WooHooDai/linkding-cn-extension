@@ -11,6 +11,7 @@ const HOST_ID = "ldcn-search-overlay";
 const CLOSE_EVENT = "ldcn:overlay-close";
 
 import STYLE from "./search-overlay.css?inline";
+import { resolveBundleLabel, type BundleNameCache } from "../core/bundles.js";
 import type { SearchSessionEvent, SearchSessionState, UiMessage } from "../core/messages.js";
 
 /**
@@ -63,6 +64,8 @@ interface OverlayLabels {
   /** 当前搜索用的实例（独立于弹窗/设置页） */
   instanceId: string;
   instances: Array<{ id: string; name: string }>;
+  /** 上次拉到的过滤器名字（id → 完整路径），用于列表还没回来时先显示名字 */
+  bundleNames: BundleNameCache;
 }
 
 interface SearchPage {
@@ -161,6 +164,7 @@ async function toggleOverlay(): Promise<void> {
     loading: "",
     instanceId: "",
     instances: [],
+    bundleNames: {},
   };
 
   const host = document.createElement("div");
@@ -487,16 +491,37 @@ async function toggleOverlay(): Promise<void> {
   };
 
   /** 过滤器列表只在需要时取（~ 唤出、或历史里出现 ~id 要换名字） */
+  let bundlesPromise: Promise<void> | null = null;
+  /** 真正去取列表：成功才重画，失败什么都不做，留给下一次调用再试 */
+  const loadBundles = async (): Promise<void> => {
+    const list = (await post<BundleItem[]>({ type: "ldcn:bundle-list", instanceId })) ?? [];
+    if (!list.length || !host.isConnected) return;
+    bundleList = list;
+    // 名字到位后立刻重画：历史 chip 和过滤器栏里还是 id 的，就地换成名字，
+    // 不必等用户再搜一次。（这两个函数不回头调 ensureBundles，不会递归）
+    if (bundleId) {
+      bundleName = resolveBundleLabel(bundleId, {
+        flat: bundleList,
+        cache: labels.bundleNames,
+        fallback: bundleName,
+      });
+    }
+    renderChips();
+    renderBundleBar();
+  };
+
+  /** 同一时间只发一次请求：打开浮层时的预取和 `~`/历史唤出共用这份结果 */
   const ensureBundles = async (): Promise<void> => {
     if (!labels.bundles || bundleList.length) return;
-    bundleList = (await post<BundleItem[]>({ type: "ldcn:bundle-list", instanceId })) ?? [];
+    bundlesPromise ??= loadBundles().finally(() => {
+      bundlesPromise = null;
+    });
+    await bundlesPromise;
   };
 
   /** 过滤器 id → 展示名；名字变了也不影响历史记录，因为存的只有 id */
-  const bundleLabel = (id: number): string => {
-    const found = bundleList.find((item) => item.id === id);
-    return found ? found.path || found.name : String(id);
-  };
+  const bundleLabel = (id: number, fallback = ""): string =>
+    resolveBundleLabel(id, { flat: bundleList, cache: labels.bundleNames, fallback });
 
   /**
    * 一条搜索历史 chip：「最近」里带 ☆（点了进常用）+ 文本 + ×（彻底删除）；
@@ -786,8 +811,10 @@ async function toggleOverlay(): Promise<void> {
 
     const name = document.createElement("span");
     name.className = "bundle-name";
-    name.textContent = bundleName;
-    name.title = bundleName;
+    // 名字一律按 id 现查：列表/缓存里有就用最新的，手上那份旧名字只当兜底
+    const display = bundleId ? bundleLabel(bundleId, bundleName) : "";
+    name.textContent = display;
+    name.title = display;
 
     const clear = document.createElement("button");
     clear.type = "button";
@@ -1090,7 +1117,8 @@ async function toggleOverlay(): Promise<void> {
     pending,
     mode,
     bundleId,
-    bundleName,
+    // 同步给别的标签页的必须是名字，不能是把 id 当名字传过去
+    bundleName: bundleId ? bundleLabel(bundleId, bundleName) : "",
     results: results.map(({ title, url, tags, favicon }) => ({
       title,
       url,
@@ -1141,7 +1169,15 @@ async function toggleOverlay(): Promise<void> {
       pending = Boolean(state.pending);
       mode = state.mode;
       bundleId = labels.bundles ? state.bundleId : null;
-      bundleName = labels.bundles ? state.bundleName : "";
+      // 远端状态可能来自还没拿到列表的标签页（名字是 id 串），这里按 id 重新解析一次
+      bundleName = "";
+      if (bundleId) {
+        bundleName = resolveBundleLabel(bundleId, {
+          flat: bundleList,
+          cache: labels.bundleNames,
+          fallback: state.bundleName,
+        });
+      }
       results = state.results.map(({ title, url, tags, favicon }) => ({
         title,
         url,
@@ -1230,6 +1266,7 @@ async function toggleOverlay(): Promise<void> {
       bundleId = null;
       bundleName = "";
       bundleList = [];
+      labels.bundleNames = {};
       renderBundleBar();
 
       void (async () => {
@@ -1240,6 +1277,7 @@ async function toggleOverlay(): Promise<void> {
         if (!next || requested !== instanceId) return;
 
         labels.bundles = next.bundles;
+        labels.bundleNames = next.bundleNames ?? {};
         labels.fieldSyntax = next.fieldSyntax;
         labels.presenceSyntax = next.presenceSyntax;
         labels.presence = next.presence ?? [];
@@ -1608,6 +1646,9 @@ async function toggleOverlay(): Promise<void> {
   chrome.runtime.onMessage.addListener(onSessionEvent);
   document.documentElement.appendChild(host);
   input.focus();
+  // 先把过滤器列表拉起来：历史 chip 和过滤器栏里的 `~<id>` 要立刻换成名字，
+  // 恢复的会话状态里也可能带着上一次的过滤器，不能等用户再搜一次才去取。
+  void ensureBundles();
   const initial = await post<SearchSessionState | null>({ type: "ldcn:search-session-open" });
   if (!host.isConnected) return;
   if (initial && Array.isArray(initial.results)) applyRemoteState(initial);

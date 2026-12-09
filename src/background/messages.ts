@@ -9,7 +9,12 @@ import {
   type ExtensionConfig,
   type Instance,
 } from "../core/config.js";
-import { flattenBundles } from "../core/bundles.js";
+import {
+  bundleNameCache,
+  flattenBundles,
+  readBundleNameCache,
+  writeBundleNameCache,
+} from "../core/bundles.js";
 import { suggestTags } from "../core/kernel.js";
 import {
   resolveSearchSyntax,
@@ -162,6 +167,8 @@ const messageHandlers: {
       hint: t("search.hint", lang),
       loading: t("common.loading", lang),
       instanceId: selected?.id ?? "",
+      // 上次拉到的过滤器名字：浮层第一帧就能把 `~<id>` 画成名字，不用等这一次请求回来
+      bundleNames: selected ? await readBundleNameCache(selected.id) : {},
       instances: usableInstances(config).map((item) => ({ id: item.id, name: item.name })),
     };
   },
@@ -194,7 +201,10 @@ const messageHandlers: {
     if (!instance) instance = (await currentInstance()).instance;
     if (!instance) return [];
     try {
-      return flattenBundles(await (await apiFor(instance)).bundles());
+      const flat = flattenBundles(await (await apiFor(instance)).bundles());
+      // 拉成功就存一份名字：历史里存的是 id，名字只能靠这一份缓存随时拿得到
+      await writeBundleNameCache(instance.id, bundleNameCache(flat)).catch(() => {});
+      return flat;
     } catch {
       // 实例没有分类接口：当作没有分类，浮层显示「没有匹配」即可
       return [];
