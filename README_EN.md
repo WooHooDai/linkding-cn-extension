@@ -4,6 +4,10 @@ English · [简体中文](./README.md)
 
 A companion browser extension for [linkding-cn](https://github.com/WooHooDai/linkding-cn), compatible with [linkding](https://github.com/sissbruecker/linkding).
 
+|                                    Bookmark & Edit                                     |                                     Search                                     |
+| :------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------: |
+| <img src="./assets/screenshots/popup.png" width="300" alt="Bookmark and edit panel" /> | <img src="./assets/screenshots/search.png" width="522" alt="Search overlay" /> |
+
 ## Features
 
 - Bookmarking

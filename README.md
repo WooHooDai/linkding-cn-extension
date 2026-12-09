@@ -4,6 +4,10 @@
 
 [linkding-cn](https://github.com/WooHooDai/linkding-cn) 的配套浏览器扩展，兼容支持 [linkding](https://github.com/sissbruecker/linkding)
 
+|                                  收藏 & 编辑                                  |                                   搜索                                   |
+| :---------------------------------------------------------------------------: | :----------------------------------------------------------------------: |
+| <img src="./assets/screenshots/popup.png" width="300" alt="收藏与编辑面板" /> | <img src="./assets/screenshots/search.png" width="522" alt="搜索浮层" /> |
+
 ## 功能特性
 
 - 收藏
