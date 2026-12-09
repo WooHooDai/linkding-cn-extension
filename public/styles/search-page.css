@@ -1,0 +1,25 @@
+/*
+ * 搜索专用页 —— 页面几乎是空的：浮层自己铺满整个视口，
+ * 这里只留一个干净的底色和启动提示，避免浮层出来之前是一片纯白。
+ */
+
+body.search-page {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--body-color);
+  color: var(--secondary-text-color);
+  font-family: var(--body-font-family);
+  font-size: var(--font-size);
+  display: grid;
+  place-items: center;
+}
+
+/* 浮层加载出来就被盖住了，正常看不到；加载失败时留一句说明 */
+.boot-hint {
+  margin: 0;
+  text-align: center;
+}
+
+.boot-hint[hidden] {
+  display: none;
+}

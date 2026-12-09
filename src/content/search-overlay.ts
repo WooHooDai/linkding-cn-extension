@@ -6,13 +6,19 @@
  * 搜索结果、语言文案都通过 runtime.sendMessage 找 background 要。
  */
 
-const HOST_ID = "ldcn-search-overlay";
+const HOST_ID = OVERLAY_HOST_ID;
 /** 新一次注入关闭旧浮层时，先让旧闭包把「关闭会话」的消息发出去 */
 const CLOSE_EVENT = "ldcn:overlay-close";
 
 import STYLE from "./search-overlay.css?inline";
 import { resolveBundleLabel, type BundleNameCache } from "../core/bundles.js";
-import type { SearchSessionEvent, SearchSessionState, UiMessage } from "../core/messages.js";
+import {
+  OVERLAY_HOST_ID,
+  type OverlayCommandEvent,
+  type SearchSessionEvent,
+  type SearchSessionState,
+  type UiMessage,
+} from "../core/messages.js";
 
 /**
  * 过滤器触发符：半角 `~` 和中文输入法常见的全角 `～` 都认。
@@ -1223,13 +1229,15 @@ async function toggleOverlay(): Promise<void> {
     host.remove();
   };
 
-  const onSessionEvent = (message: SearchSessionEvent | undefined) => {
+  const onSessionEvent = (message: SearchSessionEvent | OverlayCommandEvent | undefined) => {
     if (!message || !host.isConnected) return;
     if (message.type === "ldcn:search-session-sync") {
       applyRemoteState(message.state);
       return;
     }
     if (message.type === "ldcn:search-session-close") closeFromRemote();
+    // 停在搜索专用页上再按一次快捷键：收起搜索（那个临时页会自己关掉）
+    if (message.type === "ldcn:overlay-toggle") close();
   };
 
   /** 关闭浮层时把 background 广播监听也摘掉，避免旧闭包继续收消息 */

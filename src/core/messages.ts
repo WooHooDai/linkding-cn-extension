@@ -34,10 +34,16 @@ export interface SearchSessionState {
   recentSearches: string[];
 }
 
+/** 页面内搜索浮层的宿主 id：内容脚本注入和搜索专用页共用同一个 */
+export const OVERLAY_HOST_ID = "ldcn-search-overlay";
+
 /** background → 各标签页浮层的同步事件 */
 export type SearchSessionEvent =
   | { type: "ldcn:search-session-sync"; state: SearchSessionState }
   | { type: "ldcn:search-session-close" };
+
+/** background → 浮层的指令：再按一次搜索快捷键就是收起 */
+export type OverlayCommandEvent = { type: "ldcn:overlay-toggle" };
 
 /**
  * UI → background 的消息契约。
@@ -87,6 +93,8 @@ export type UiMessage =
   | { type: "ldcn:pinned-searches"; instanceId?: string }
   | { type: "ldcn:recent-opened"; instanceId?: string }
   | { type: "ldcn:open-bookmark"; url: string }
+  /** 搜索专用页：浮层关掉后这个临时页请 background 收走 */
+  | { type: "ldcn:close-search-tab" }
   | {
       type: "ldcn:snapshot";
       bookmarkId: number;

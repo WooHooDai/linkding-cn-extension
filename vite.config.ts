@@ -10,7 +10,7 @@ function platformOf(mode) {
 }
 
 /**
- * 主构建：popup / options 两个页面 + 生成对应平台的 manifest + 拷贝 public/。
+ * 主构建：popup / options / search 三个页面 + 生成对应平台的 manifest + 拷贝 public/。
  * background 单独用 vite.background.config.ts 打成 IIFE（见 package.json 脚本顺序），
  * 这样 Chrome 的 service worker 与 Firefox 的 event page 都能用经典脚本加载，
  * 不必赌各浏览器对 `type: "module"` 的支持差异。
@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
         input: {
           popup: resolve(root, "src/popup/index.html"),
           options: resolve(root, "src/options/index.html"),
+          // 搜索专用页：注入不了浮层的页面在这里搜，路径必须固定成 search/index.html
+          search: resolve(root, "src/search/index.html"),
         },
         output: {
           entryFileNames: "assets/[name]-[hash].js",

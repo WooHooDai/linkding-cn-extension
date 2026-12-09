@@ -2,7 +2,7 @@ import { classifyPage } from "../core/page.js";
 import { openPanel } from "../core/platform.js";
 import { browser } from "../core/storage.js";
 import { resolveLang, t } from "../i18n/index.js";
-import { injectOverlayWhenReady, silentSave, type SilentSaveResult } from "./action.js";
+import { openSearchOverlay, openSearchPage, silentSave, type SilentSaveResult } from "./action.js";
 import { currentInstance } from "./instance.js";
 
 const api = browser();
@@ -106,11 +106,12 @@ export function startCommandWatcher(): void {
         const [tab] = await api.tabs.query({ active: true, currentWindow: true });
         if (typeof tab?.id !== "number") return;
 
-        // 页面可能还在加载（新标签页）：等它就绪再注入，最多 15s
-        const injected = await injectOverlayWhenReady(tab.id, 15000);
-        // chrome:// / PDF 阅读器等注入不了的页面，退回实例自己的书签页
-        if (!injected) {
-          await api.tabs.create({ url: `${instance.baseUrl}/bookmarks` });
+        // 页面可能还在加载：文档一建好就能注入，不再等 complete（等不到只会超时误判）
+        const result = await openSearchOverlay(tab.id);
+        // 内置页 / 扩展页 / PDF 阅读器这些注入不了的页面：改在扩展自己的搜索页里搜，
+        // 不再把人拽去实例网页；标签页已关闭或只是暂时注不进去时什么都不做
+        if (result === "unsupported") {
+          await openSearchPage(tab.id);
         }
       })();
     }

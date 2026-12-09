@@ -51,6 +51,7 @@ import { forgetBookmark, rememberBookmarkState } from "./badge.js";
 import { faviconDataUrl } from "./favicon.js";
 import { currentInstance } from "./instance.js";
 import { finishSnapshot } from "./snapshot.js";
+import { closeSearchPage } from "./action.js";
 
 const api = browser();
 
@@ -391,6 +392,12 @@ const messageHandlers: {
 
   "ldcn:open-bookmark": async (message, context) => {
     void api.tabs.create({ url: message.url, openerTabId: context.sender?.tab?.id });
+    return true;
+  },
+
+  // 搜索专用页的浮层关掉后：先回到触发它的标签页，再把这个临时页移除
+  "ldcn:close-search-tab": async (_message, context) => {
+    await closeSearchPage(context.sender.tab?.id);
     return true;
   },
 

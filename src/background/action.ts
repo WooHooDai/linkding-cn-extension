@@ -126,28 +126,172 @@ export async function handleActionClick(): Promise<void> {
 }
 
 /**
- * 轮询到页面就绪再注入浮层（新标签页加载时文档未 ready，注入会失败）。
- * 250ms 一次，超时就放弃：浮层是纯增强，失败不打扰用户。
+ * 打开页面内搜索浮层的四种结局：
+ *  - opened：脚本已经注入（浮层开/关都由它自己判断）
+ *  - closed：标签页已经没了，什么也不用做
+ *  - unsupported：这个页面承载不了浮层，调用方自己决定退回哪里
+ *  - failed：还在加载、暂时注不进去，先别打扰用户
  */
-export async function injectOverlayWhenReady(tabId: number, deadlineMs: number): Promise<boolean> {
+export type OverlayOpenResult = "opened" | "closed" | "unsupported" | "failed";
+
+const OVERLAY_SCRIPT = "search-overlay.js";
+
+/** 只有 http(s) 页面有可注入的文档：chrome://、扩展页、PDF 阅读器都不行 */
+function canHostOverlay(url: string | undefined): boolean {
+  return /^https?:/i.test(url ?? "");
+}
+
+/**
+ * 注入浮层，不等 `status === "complete"`。
+ *
+ * 以前是「等到页面 complete 再注入」，但挂着长连接、或者某个子资源一直不回来的
+ * 页面可能永远等不到 complete（实测：文档早就建好了、脚本也能注入，状态还是
+ * loading）。那样只会等满超时、被误判成「注入不了」，然后凭空打开实例书签页。
+ * 现在文档一建好就注入，只有页面已经加载完却仍注入失败（PDF 阅读器、扩展页）
+ * 才判为不支持。
+ */
+export async function openSearchOverlay(
+  tabId: number,
+  deadlineMs = 1500,
+): Promise<OverlayOpenResult> {
   const startedAt = Date.now();
-  while (Date.now() - startedAt < deadlineMs) {
+
+  while (true) {
     const tab = await api.tabs.get(tabId).catch(() => null);
-    if (!tab) return false; // 标签页被关掉了
-    if (tab.status === "complete") {
-      try {
-        await api.scripting.executeScript({
-          target: { tabId },
-          files: ["search-overlay.js"],
-        });
-        return true;
-      } catch {
-        /* 还没就绪或没有权限，继续等 */
-      }
+    if (!tab) return "closed";
+    if (!canHostOverlay(tab.url)) return "unsupported";
+
+    try {
+      await api.scripting.executeScript({ target: { tabId }, files: [OVERLAY_SCRIPT] });
+      return "opened";
+    } catch {
+      /* 文档还没建好（导航刚开始），再试一次 */
     }
+
+    // 加载完了还注入不了，就是注入不了：没必要继续等
+    if (tab.status === "complete") return "unsupported";
+    if (Date.now() - startedAt >= deadlineMs) return "failed";
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return false;
+}
+
+/** 搜索专用页：注入不了浮层的页面改在这里搜，替代原来「打开实例书签页」的兜底 */
+export const SEARCH_PAGE_PATH = "search/index.html";
+
+/** 搜索专用页是从哪个标签页打开的：收起时好把人送回原处 */
+const SEARCH_ORIGIN_KEY = "ldcn.search-page-origin";
+
+/** 只认 session storage（随浏览器会话清空），没有就退化为内存 */
+const searchOriginMemory = { tabId: null as number | null };
+
+function originStore(): any | null {
+  return api.storage?.session ?? null;
+}
+
+async function rememberSearchOrigin(tabId?: number): Promise<void> {
+  if (typeof tabId !== "number") return;
+  searchOriginMemory.tabId = tabId;
+  await originStore()
+    ?.set({ [SEARCH_ORIGIN_KEY]: { tabId } })
+    .catch(() => {});
+}
+
+async function takeSearchOrigin(): Promise<number | null> {
+  const stored = await originStore()
+    ?.get(SEARCH_ORIGIN_KEY)
+    .catch(() => undefined);
+  const tabId = stored?.[SEARCH_ORIGIN_KEY]?.tabId ?? searchOriginMemory.tabId;
+  searchOriginMemory.tabId = null;
+  await originStore()
+    ?.remove(SEARCH_ORIGIN_KEY)
+    .catch(() => {});
+  return typeof tabId === "number" ? tabId : null;
+}
+
+/**
+ * 收起搜索专用页：先回到触发它的那个标签页，再把这个临时页移除。
+ *
+ * 直接移除的话浏览器会挑一个相邻标签页，可能跳到完全无关的地方；
+ * 触发页已经不存在或就是自己时，才交给浏览器默认处理。
+ */
+export async function closeSearchPage(tabId?: number): Promise<void> {
+  if (typeof tabId !== "number") return;
+  const originTabId = await takeSearchOrigin();
+  if (originTabId !== null && originTabId !== tabId) {
+    const origin = await api.tabs.get(originTabId).catch(() => undefined);
+    if (origin?.id !== undefined) {
+      await api.tabs.update(originTabId, { active: true }).catch(() => {});
+      if (typeof origin.windowId === "number" && typeof api.windows?.update === "function") {
+        await api.windows.update(origin.windowId, { focused: true }).catch(() => {});
+      }
+    }
+  }
+  await api.tabs.remove(tabId).catch(() => {});
+}
+
+/**
+ * 建固定标签页：搜索页就一个、钉在标签栏最前面，不混在普通标签里被翻过去。
+ * 老版本浏览器不认 create 的 pinned 时，退一步建普通标签页再固定。
+ */
+async function createPinnedSearchTab(url: string): Promise<void> {
+  try {
+    await api.tabs.create({ url, pinned: true });
+  } catch {
+    const tab = await api.tabs.create({ url }).catch(() => undefined);
+    if (tab?.id !== undefined) await api.tabs.update(tab.id, { pinned: true }).catch(() => {});
+  }
+}
+
+/**
+ * 打开（或切到已经开着的）搜索专用页。
+ *
+ * - 已经开着一个：切过去；如果当前就停在它上面（用户又按了一次快捷键），
+ *   给浮层发「收起」，页面随后自己关掉
+ * - 一个都没开：新建一个并固定，全局只留一个，不堆标签页
+ */
+export async function openSearchPage(fromTabId?: number): Promise<void> {
+  const url = api.runtime.getURL(SEARCH_PAGE_PATH);
+  const tabs = (await api.tabs.query({}).catch(() => [])) as Array<{
+    id?: number;
+    url?: string;
+    windowId?: number;
+    pinned?: boolean;
+  }>;
+  const pages = tabs.filter(
+    (tab) => typeof tab.id === "number" && (tab.url ?? "").includes(SEARCH_PAGE_PATH),
+  );
+  const existing = pages[0];
+
+  // 手动打开过多个就顺手收掉多余的：这个页面只该有一个
+  for (const extra of pages.slice(1)) {
+    if (extra.id !== undefined) await api.tabs.remove(extra.id).catch(() => {});
+  }
+
+  if (existing?.id !== undefined) {
+    if (existing.id === fromTabId) {
+      try {
+        await api.tabs.sendMessage(existing.id, { type: "ldcn:overlay-toggle" });
+        return;
+      } catch {
+        /* 浮层还没挂上：退回到「切过去」 */
+      }
+    }
+    // 从别的页面又触发了一次：来源改成这次的位置，收起时回到最新上下文
+    await rememberSearchOrigin(fromTabId);
+    // 被手动取消固定过就顺手钉回去：这个页面本来就不该在标签栏里游荡
+    if (existing.pinned === false) {
+      await api.tabs.update(existing.id, { pinned: true }).catch(() => {});
+    }
+    await api.tabs.update(existing.id, { active: true }).catch(() => {});
+    // 在别的窗口里也得把窗口提到前面，否则只是「在后台切了个标签」
+    if (existing.windowId !== undefined && typeof api.windows?.update === "function") {
+      await api.windows.update(existing.windowId, { focused: true }).catch(() => {});
+    }
+    return;
+  }
+
+  await rememberSearchOrigin(fromTabId);
+  await createPinnedSearchTab(url);
 }
 
 /** 每次启动都恢复成弹窗，避免历史配置残留把图标变成无动作 */

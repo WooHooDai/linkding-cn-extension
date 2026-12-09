@@ -374,11 +374,73 @@ try {
   await presenceInput.press("Enter");
   await options.waitForTimeout(200);
   assert.equal(await presenceInput.inputValue(), "+tag ", "存在性条件没有插入完整 token");
+
+  // 搜索专用页：内置页/PDF 这类注入不了浮层的场景改在这里搜。
+  // 页面能挂上同一份浮层，浮层收起后这个临时页要自己关掉。
+  const searchPage = await context.newPage();
+  searchPage.on("pageerror", (error) => errors.push(`search pageerror: ${error.message}`));
+  searchPage.on("console", (message) => {
+    if (message.type() === "error") errors.push(`search console: ${message.text()}`);
+  });
+  await searchPage.goto(`chrome-extension://${extensionId}/search/index.html`);
+  await searchPage.waitForSelector("#ldcn-search-overlay", { state: "attached", timeout: 5000 });
+  assert.equal(
+    await searchPage.locator("#ldcn-search-overlay .panel").count(),
+    1,
+    "搜索专用页没有把浮层面板渲染出来",
+  );
+
+  const searchTabId = await worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find((tab) => (tab.url ?? "").includes("/search/index.html"))?.id ?? null;
+  });
+  assert(searchTabId, "搜索专用页没有对应的标签页");
+
+  // 收起时要回到触发它的页面：这里借用最先打开的那个浏览器弹窗页当「原来的标签页」。
+  // 特意挑标签栏最左边那个：它和搜索页隔着好几个标签，浏览器默认「选左邻居」不会选到它，
+  // 所以这条断言能区分「真的回到触发页」和「碰巧落在相邻标签」。
+  const originTabId = await worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find((tab) => (tab.url ?? "").includes("/popup/index.html"))?.id ?? null;
+  });
+  assert(originTabId, "找不到浏览器弹窗页，无法验证收起后的返回位置");
+  await worker.evaluate(
+    async ({ originTabId, searchTabId }) => {
+      // 先切到搜索页，模拟「人正站在搜索页上」
+      await chrome.tabs.update(searchTabId, { active: true });
+      await chrome.storage.session.set({ "ldcn.search-page-origin": { tabId: originTabId } });
+    },
+    { originTabId, searchTabId },
+  );
+  // 停在搜索页上再按一次快捷键 = 收起搜索
+  await worker.evaluate(
+    (tabId) => chrome.tabs.sendMessage(tabId, { type: "ldcn:overlay-toggle" }),
+    searchTabId,
+  );
+  // 页面会自己关掉，所以这里不能再等它，只能用别的页面做计时
+  let searchTabStillThere = true;
+  for (let attempt = 0; attempt < 20 && searchTabStillThere; attempt += 1) {
+    await options.waitForTimeout(100);
+    searchTabStillThere = await worker.evaluate(
+      async (tabId) => Boolean(await chrome.tabs.get(tabId).catch(() => null)),
+      searchTabId,
+    );
+  }
+  assert.equal(searchTabStillThere, false, "浮层收起后搜索专用页没有自己关掉");
+  const activeAfterClose = await worker.evaluate(
+    async (windowId) => (await chrome.tabs.query({ windowId, active: true }))[0]?.url ?? "",
+    await worker.evaluate(async () => (await chrome.tabs.query({}))[0]?.windowId ?? null),
+  );
+  assert.match(
+    activeAfterClose,
+    /\/popup\/index\.html$/,
+    `收起搜索后没有回到触发它的标签页，当前停在：${activeAfterClose}`,
+  );
   for (const page of context.pages()) {
     if (page !== options && page !== popup) await page.close();
   }
   assert.deepEqual(errors, [], `页面运行时有错误：\n${errors.join("\n")}`);
-  console.log("E2E smoke 通过：service worker、popup、消息契约、搜索浮层、设置页");
+  console.log("E2E smoke 通过：service worker、popup、消息契约、搜索浮层、搜索专用页、设置页");
 } finally {
   await context.close();
   rmSync(profile, { recursive: true, force: true });
